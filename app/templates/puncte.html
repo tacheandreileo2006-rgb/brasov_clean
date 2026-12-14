@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-1">Puncte de colectare</h2>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+{% set culori = {'urgent': 'danger', 'aproape plin': 'warning', 'normal': 'success'} %}
+
+<form method="get" action="/puncte" class="row g-2 mb-3">
+    <div class="col-12 col-md-4">
+        <input type="text" name="q" value="{{ q }}" class="form-control"
+               placeholder="Caută după adresă">
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="cartier" class="form-select">
+            <option value="">Toate cartierele</option>
+            {% for c in cartiere %}
+            <option value="{{ c.id }}" {{ 'selected' if c.id|string == cartier_ales }}>{{ c.nume }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="nivel" class="form-select">
+            <option value="">Toate nivelurile</option>
+            <option value="normal" {{ 'selected' if nivel_ales == 'normal' }}>Normal (sub 70%)</option>
+            <option value="aproape" {{ 'selected' if nivel_ales == 'aproape' }}>Aproape plin (70–89%)</option>
+            <option value="urgent" {{ 'selected' if nivel_ales == 'urgent' }}>Urgent (90%+)</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">Caută</button>
+    </div>
+    <div class="col-auto">
+        <a href="/puncte" class="btn btn-outline-secondary">Resetează</a>
+    </div>
+</form>
+
+<p class="text-muted small">{{ puncte|length }} puncte găsite</p>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Adresă</th>
+                    <th>Cartier</th>
+                    <th>Tip colectare</th>
+                    <th>Containere</th>
+                    <th>Capacitate</th>
+                    <th style="min-width: 140px;">Umplere</th>
+                    <th>Ultima colectare</th>
+                    <th>Următoarea</th>
+                    <th>Stare</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in puncte %}
+                <tr>
+                    <td>{{ p.id }}</td>
+                    <td>{{ p.adresa }}</td>
+                    <td>{{ p.cartier.nume if p.cartier else '—' }}</td>
+                    <td>{{ p.tip_colectare }}</td>
+                    <td>{{ p.numar_containere }}</td>
+                    <td>{{ p.capacitate_totala_l }} L</td>
+                    <td>
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="progress flex-grow-1" style="height: 10px;">
+                                <div class="progress-bar text-bg-{{ culori[p.nivel] }}"
+                                     style="width: {{ p.grad_umplere }}%"></div>
+                            </div>
+                            <span class="small">{{ p.grad_umplere }}%</span>
+                        </div>
+                    </td>
+                    <td>{{ p.ultima_colectare.strftime('%d.%m.%Y') if p.ultima_colectare else '—' }}</td>
+                    <td>{{ p.urmatoarea_colectare.strftime('%d.%m.%Y') if p.urmatoarea_colectare else '—' }}</td>
+                    <td>{{ p.stare }}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-4">Niciun punct găsit.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
