@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
 {% block continut %}
-<h2 class="mb-1">Angajați</h2>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="mb-0">Angajați</h2>
+    <a href="/angajati/nou" class="btn btn-success">+ Adaugă angajat</a>
+</div>
 <p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
 
 {% set culori = {
@@ -46,6 +49,7 @@
                     <th>Utilaj atribuit</th>
                     <th>Program</th>
                     <th>Status</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -59,10 +63,17 @@
                     <td>{{ a.utilaj.denumire if a.utilaj else '—' }}</td>
                     <td>{{ a.program_lucru or '—' }}</td>
                     <td><span class="badge text-bg-{{ culori.get(a.status, 'secondary') }}">{{ a.status }}</span></td>
+                                        <td class="text-end">
+                        <a href="/angajati/{{ a.id }}/editare" class="btn btn-sm btn-outline-primary">Editează</a>
+                        <form method="post" action="/angajati/{{ a.id }}/sterge" class="d-inline"
+                              onsubmit="return confirm('Sigur vrei să ștergi angajatul {{ a.nume }} {{ a.prenume }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-4">Niciun angajat găsit.</td>
+                    <td colspan="9" class="text-center text-muted py-4">Niciun angajat găsit.</td>
                 </tr>
                 {% endfor %}
             </tbody>

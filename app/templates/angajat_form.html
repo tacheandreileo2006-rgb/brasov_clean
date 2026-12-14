@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-3">{{ titlu }}</h2>
+
+{% if eroare %}
+<div class="alert alert-danger">{{ eroare }}</div>
+{% endif %}
+
+<form method="post" action="{{ actiune }}" class="card shadow-sm border-0 p-4">
+    <div class="row g-3">
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Nume *</label>
+            <input type="text" name="nume" value="{{ valori.get('nume', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Prenume *</label>
+            <input type="text" name="prenume" value="{{ valori.get('prenume', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Funcție *</label>
+            <select name="functie" class="form-select" required>
+                {% for f in functii %}
+                <option value="{{ f }}" {{ 'selected' if f == valori.get('functie') }}>{{ f }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Telefon</label>
+            <input type="text" name="telefon" value="{{ valori.get('telefon', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Email</label>
+            <input type="text" name="email" value="{{ valori.get('email', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Data angajării</label>
+            <input type="date" name="data_angajarii" value="{{ valori.get('data_angajarii', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Status *</label>
+            <select name="status" class="form-select" required>
+                {% for s in statusuri %}
+                <option value="{{ s }}" {{ 'selected' if s == valori.get('status', 'Activ') }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Program de lucru</label>
+            <input type="text" name="program_lucru" value="{{ valori.get('program_lucru', '') }}"
+                   class="form-control" placeholder="ex: 06:00-14:00">
+        </div>
+
+        <div class="col-12 col-md-4 d-flex align-items-end">
+            <div class="form-check mb-2">
+                <input type="checkbox" name="are_permis" id="are_permis" class="form-check-input"
+                       {{ 'checked' if valori.get('are_permis') }}>
+                <label for="are_permis" class="form-check-label">Are permis de conducere</label>
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Categorie permis</label>
+            <select name="categorie_permis" class="form-select">
+                <option value="">—</option>
+                {% for c in categorii_permis %}
+                <option value="{{ c }}" {{ 'selected' if c == valori.get('categorie_permis') }}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Utilaj atribuit</label>
+            <select name="utilaj_id" class="form-select">
+                <option value="">— fără utilaj —</option>
+                {% for u in utilaje %}
+                <option value="{{ u.id }}" {{ 'selected' if u.id|string == valori.get('utilaj_id') }}>{{ u.denumire }} ({{ u.numar_inmatriculare }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-success">Salvează</button>
+        <a href="/angajati" class="btn btn-outline-secondary">Anulează</a>
+    </div>
+</form>
+{% endblock %}
