@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import Base, SessionLocal, engine, get_db
 from app.models import Angajat, Utilaj
-from app.routes import utilaje
+from app.routes import angajati, utilaje
 from app.services.date_demo import populeaza_date_demo
 from app.templating import templates
 
@@ -31,6 +31,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
 # Atașăm rutele din modulul utilaje
 app.include_router(utilaje.router)
+app.include_router(angajati.router)
 
 
 @app.get("/")

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-1">Angajați</h2>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+{% set culori = {
+    'Activ': 'success',
+    'În concediu': 'warning',
+    'Inactiv': 'secondary'
+} %}
+
+<form method="get" action="/angajati" class="row g-2 mb-3">
+    <div class="col-12 col-md-5">
+        <input type="text" name="q" value="{{ q }}" class="form-control"
+               placeholder="Caută după nume, prenume sau telefon">
+    </div>
+    <div class="col-12 col-md-4">
+        <select name="status" class="form-select">
+            <option value="">Toate statusurile</option>
+            {% for s in statusuri %}
+            <option value="{{ s }}" {{ 'selected' if s == status_ales }}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">Caută</button>
+    </div>
+    <div class="col-auto">
+        <a href="/angajati" class="btn btn-outline-secondary">Resetează</a>
+    </div>
+</form>
+
+<p class="text-muted small">{{ angajati|length }} angajați găsiți</p>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Nume</th>
+                    <th>Funcție</th>
+                    <th>Telefon</th>
+                    <th>Permis</th>
+                    <th>Utilaj atribuit</th>
+                    <th>Program</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in angajati %}
+                <tr>
+                    <td>{{ a.id }}</td>
+                    <td>{{ a.nume }} {{ a.prenume }}</td>
+                    <td>{{ a.functie }}</td>
+                    <td>{{ a.telefon or '—' }}</td>
+                    <td>{{ a.categorie_permis if a.are_permis else '—' }}</td>
+                    <td>{{ a.utilaj.denumire if a.utilaj else '—' }}</td>
+                    <td>{{ a.program_lucru or '—' }}</td>
+                    <td><span class="badge text-bg-{{ culori.get(a.status, 'secondary') }}">{{ a.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">Niciun angajat găsit.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
