@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Brașov Clean Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/static/css/style.css" rel="stylesheet">
+</head>
+<body>
+
+    <nav class="sidebar">
+        <div class="logo">♻ BRAȘOV CLEAN<br>MANAGEMENT</div>
+        <a href="/" class="{{ 'activ' if pagina == 'dashboard' }}">Dashboard</a>
+        <a href="/utilaje" class="{{ 'activ' if pagina == 'utilaje' }}">Utilaje</a>
+        <a href="#">Angajați</a>
+        <a href="#">Hartă</a>
+        <a href="#">Puncte de colectare</a>
+        <a href="#">Operațiuni</a>
+        <a href="#">Sesizări</a>
+    </nav>
+
+    <main class="continut">
+        {% block continut %}{% endblock %}
+    </main>
+
+</body>
+</html>

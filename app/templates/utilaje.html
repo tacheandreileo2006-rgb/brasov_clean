@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="mb-0">Utilaje</h2>
+    <a href="/utilaje/nou" class="btn btn-success">+ Adaugă utilaj</a>
+</div>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+{% set culori = {
+    'Disponibil': 'success',
+    'În activitate': 'primary',
+    'În mentenanță': 'warning',
+    'Defect': 'danger',
+    'Retras din activitate': 'secondary'
+} %}
+
+<form method="get" action="/utilaje" class="row g-2 mb-3">
+    <div class="col-12 col-md-5">
+        <input type="text" name="q" value="{{ q }}" class="form-control"
+               placeholder="Caută după denumire, marcă sau nr. înmatriculare">
+    </div>
+    <div class="col-12 col-md-4">
+        <select name="status" class="form-select">
+            <option value="">Toate statusurile</option>
+            {% for s in statusuri %}
+            <option value="{{ s }}" {{ 'selected' if s == status_ales }}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">Caută</button>
+    </div>
+    <div class="col-auto">
+        <a href="/utilaje" class="btn btn-outline-secondary">Resetează</a>
+    </div>
+</form>
+
+<p class="text-muted small">{{ utilaje|length }} utilaje găsite</p>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Denumire</th>
+                    <th>Tip</th>
+                    <th>Nr. înmatriculare</th>
+                    <th>Cartier</th>
+                    <th>Kilometraj</th>
+                    <th>Status</th>
+                    <th>Următoarea revizie</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in utilaje %}
+                <tr>
+                    <td>{{ u.id }}</td>
+                    <td>{{ u.denumire }}</td>
+                    <td>{{ u.tip }}</td>
+                    <td>{{ u.numar_inmatriculare }}</td>
+                    <td>{{ u.cartier.nume if u.cartier else '—' }}</td>
+                    <td>{{ u.kilometraj }} km</td>
+                    <td><span class="badge text-bg-{{ culori.get(u.status, 'secondary') }}">{{ u.status }}</span></td>
+                    <td>{{ u.data_urmatoarea_revizie.strftime('%d.%m.%Y') if u.data_urmatoarea_revizie else '—' }}</td>
+                                        <td class="text-end">
+                        <a href="/utilaje/{{ u.id }}/editare" class="btn btn-sm btn-outline-primary">Editează</a>
+                        <form method="post" action="/utilaje/{{ u.id }}/sterge" class="d-inline"
+                              onsubmit="return confirm('Sigur vrei să ștergi utilajul {{ u.numar_inmatriculare }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-4">Niciun utilaj găsit.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

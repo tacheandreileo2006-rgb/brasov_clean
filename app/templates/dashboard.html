@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-1">Dashboard</h2>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+<div class="row g-3">
+    {% for card in carduri %}
+    <div class="col-12 col-md-6 col-xl-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <div class="text-muted small">{{ card.titlu }}</div>
+                <div class="fs-1 fw-bold text-{{ card.culoare }}">{{ card.valoare }}</div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-3">{{ titlu }}</h2>
+
+{% if eroare %}
+<div class="alert alert-danger">{{ eroare }}</div>
+{% endif %}
+
+<form method="post" action="{{ actiune }}" class="card shadow-sm border-0 p-4">
+    <div class="row g-3">
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Denumire *</label>
+            <input type="text" name="denumire" value="{{ valori.get('denumire', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Tip *</label>
+            <select name="tip" class="form-select" required>
+                {% for t in tipuri %}
+                <option value="{{ t }}" {{ 'selected' if t == valori.get('tip') }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Marcă *</label>
+            <input type="text" name="marca" value="{{ valori.get('marca', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Model *</label>
+            <input type="text" name="model" value="{{ valori.get('model', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">An fabricație</label>
+            <input type="number" name="an_fabricatie" value="{{ valori.get('an_fabricatie', '') }}"
+                   class="form-control" min="1980" max="2100">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Nr. înmatriculare *</label>
+            <input type="text" name="numar_inmatriculare" value="{{ valori.get('numar_inmatriculare', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Combustibil *</label>
+            <select name="combustibil" class="form-select" required>
+                {% for c in combustibili %}
+                <option value="{{ c }}" {{ 'selected' if c == valori.get('combustibil') }}>{{ c }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Kilometraj</label>
+            <input type="number" name="kilometraj" value="{{ valori.get('kilometraj', '0') }}"
+                   class="form-control" min="0">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Status *</label>
+            <select name="status" class="form-select" required>
+                {% for s in statusuri %}
+                <option value="{{ s }}" {{ 'selected' if s == valori.get('status', 'Disponibil') }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Data ultimei revizii</label>
+            <input type="date" name="data_ultima_revizie" value="{{ valori.get('data_ultima_revizie', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Data următoarei revizii</label>
+            <input type="date" name="data_urmatoarea_revizie" value="{{ valori.get('data_urmatoarea_revizie', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Cartier</label>
+            <select name="cartier_id" class="form-select">
+                <option value="">— fără cartier —</option>
+                {% for c in cartiere %}
+                <option value="{{ c.id }}" {{ 'selected' if c.id|string == valori.get('cartier_id') }}>{{ c.nume }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-success">Salvează</button>
+        <a href="/utilaje" class="btn btn-outline-secondary">Anulează</a>
+    </div>
+</form>
+{% endblock %}

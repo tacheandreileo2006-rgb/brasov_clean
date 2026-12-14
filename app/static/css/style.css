@@ -1,0 +1,40 @@
+body {
+    background-color: #f4f6f9;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 240px;
+    background-color: #14532d;
+    padding: 1.25rem;
+}
+
+.sidebar .logo {
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 1.1rem;
+    margin-bottom: 1.5rem;
+}
+
+.sidebar a {
+    display: block;
+    color: #d1fae5;
+    text-decoration: none;
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    margin-bottom: 0.25rem;
+}
+
+.sidebar a:hover,
+.sidebar a.activ {
+    background-color: #166534;
+    color: #ffffff;
+}
+
+.continut {
+    margin-left: 240px;
+    padding: 1.5rem;
+}
