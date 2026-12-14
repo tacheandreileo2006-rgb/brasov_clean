@@ -1,8 +1,23 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
 from app.models import Cartier, Utilaj, Angajat
+
+# Poziții DEMO de pornire (latitudine, longitudine), în jurul centrului Brașovului.
+# Sunt aproximative și fictive, nu provin de la un GPS real.
+POZITII_DEMO = [
+    (45.6440, 25.5900),
+    (45.6481, 25.6012),
+    (45.6379, 25.5776),
+    (45.6552, 25.5921),
+    (45.6330, 25.6034),
+    (45.6610, 25.5700),
+    (45.6290, 25.5870),
+    (45.6465, 25.6180),
+    (45.6700, 25.6000),
+    (45.6405, 25.5600),
+]
 
 
 def populeaza_date_demo(db: Session) -> None:
@@ -39,6 +54,7 @@ def populeaza_date_demo(db: Session) -> None:
             status = "Disponibil"
 
         ultima_revizie = date(2026, 6, 1) + timedelta(days=i * 10)
+        lat, lng = POZITII_DEMO[i]
 
         utilaj = Utilaj(
             denumire=f"{tip} #{i + 1} (DEMO)",
@@ -52,6 +68,9 @@ def populeaza_date_demo(db: Session) -> None:
             status=status,
             data_ultima_revizie=ultima_revizie,
             data_urmatoarea_revizie=ultima_revizie + timedelta(days=180),
+            latitudine=lat,
+            longitudine=lng,
+            ultima_actualizare_pozitie=datetime.now(),
             cartier=cartiere[i],
         )
         utilaje.append(utilaj)

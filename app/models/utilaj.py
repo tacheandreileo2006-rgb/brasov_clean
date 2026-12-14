@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy import ForeignKey, String
@@ -22,6 +22,9 @@ class Utilaj(Base):
     status: Mapped[str] = mapped_column(String(30), default="Disponibil")
     data_ultima_revizie: Mapped[Optional[date]] = mapped_column(default=None)
     data_urmatoarea_revizie: Mapped[Optional[date]] = mapped_column(default=None)
+    latitudine: Mapped[Optional[float]] = mapped_column(default=None)
+    longitudine: Mapped[Optional[float]] = mapped_column(default=None)
+    ultima_actualizare_pozitie: Mapped[Optional[datetime]] = mapped_column(default=None)
 
     # Cheia străină: id-ul cartierului în care lucrează utilajul
     cartier_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cartiere.id"), default=None)

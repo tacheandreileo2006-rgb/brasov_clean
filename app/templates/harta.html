@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+    #harta { height: 70vh; border-radius: 8px; }
+    .punct-legenda {
+        display: inline-block; width: 12px; height: 12px;
+        border-radius: 50%; margin-right: 4px;
+    }
+</style>
+{% endblock %}
+
+{% block continut %}
+<h2 class="mb-1">Hartă</h2>
+<p class="text-muted mb-2">Poziții DEMO, fictive, doar pentru testare.</p>
+
+<div class="d-flex flex-wrap gap-3 align-items-center small mb-2">
+    <span id="numar-utilaje" class="fw-semibold"></span>
+    <div id="legenda" class="d-flex flex-wrap gap-3"></div>
+</div>
+
+<div id="harta" class="shadow-sm"></div>
+{% endblock %}
+
+{% block scripturi %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    // Culoarea markerului, în funcție de tipul utilajului
+    const culori = {
+        'Mașină de colectare': '#0d6efd',
+        'Mașină de spălat străzi': '#0aa2c0',
+        'Mașină de măturat': '#6f42c1',
+        'Autospecială de transport': '#d63384',
+        'Alt utilaj': '#6c757d'
+    };
+
+    // Protejează pagina dacă un text conține caractere speciale HTML
+    function esc(text) {
+        const d = document.createElement('div');
+        d.textContent = text;
+        return d.innerHTML;
+    }
+
+    // Harta, centrată pe Brașov
+    const harta = L.map('harta').setView([45.6427, 25.5887], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; Contribuitorii <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(harta);
+
+    // Legenda
+    const legenda = document.getElementById('legenda');
+    for (const tip in culori) {
+        legenda.innerHTML += '<span><span class="punct-legenda" style="background:' +
+            culori[tip] + '"></span>' + tip + '</span>';
+    }
+
+    // Cerem utilajele de la server și le punem pe hartă
+    fetch('/harta/utilaje.json')
+        .then(raspuns => raspuns.json())
+        .then(utilaje => {
+            document.getElementById('numar-utilaje').textContent = utilaje.length + ' utilaje pe hartă';
+
+            utilaje.forEach(u => {
+                const culoare = culori[u.tip] || '#6c757d';
+
+                const marker = L.circleMarker([u.lat, u.lng], {
+                    radius: 9,
+                    color: '#ffffff',
+                    weight: 2,
+                    fillColor: culoare,
+                    fillOpacity: 0.95
+                }).addTo(harta);
+
+                marker.bindPopup(
+                    '<strong>' + esc(u.denumire) + '</strong><br>' +
+                    'Nr. înmatriculare: ' + esc(u.numar) + '<br>' +
+                    'ID utilaj: ' + u.id + '<br>' +
+                    'Tip: ' + esc(u.tip) + '<br>' +
+                    'Șofer / operator: ' + esc(u.personal) + '<br>' +
+                    'Stare: ' + esc(u.status) + '<br>' +
+                    'Zonă: ' + esc(u.zona) + '<br>' +
+                    'Ultima poziție: ' + u.lat.toFixed(5) + ', ' + u.lng.toFixed(5) + '<br>' +
+                    'Ultima actualizare: ' + esc(u.actualizare) + '<br>' +
+                    'Operațiune curentă: —'
+                );
+            });
+        });
+</script>
+{% endblock %}
