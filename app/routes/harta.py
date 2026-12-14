@@ -3,18 +3,13 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
 from app.models import Utilaj
+from app.services.simulare import pas_simulare
 from app.templating import templates
 
 router = APIRouter(prefix="/harta")
 
 
-@router.get("")
-def pagina_harta(request: Request):
-    return templates.TemplateResponse(request, "harta.html", {"pagina": "harta"})
-
-
-@router.get("/utilaje.json")
-def utilaje_pe_harta(db: Session = Depends(get_db)):
+def utilaje_ca_lista(db: Session) -> list:
     # Doar utilajele care au o poziție cunoscută
     utilaje = (
         db.query(Utilaj)
@@ -38,10 +33,27 @@ def utilaje_pe_harta(db: Session = Depends(get_db)):
                 "lat": u.latitudine,
                 "lng": u.longitudine,
                 "actualizare": (
-                    u.ultima_actualizare_pozitie.strftime("%d.%m.%Y %H:%M")
+                    u.ultima_actualizare_pozitie.strftime("%d.%m.%Y %H:%M:%S")
                     if u.ultima_actualizare_pozitie
                     else "—"
                 ),
             }
         )
     return rezultat
+
+
+@router.get("")
+def pagina_harta(request: Request):
+    return templates.TemplateResponse(request, "harta.html", {"pagina": "harta"})
+
+
+@router.get("/utilaje.json")
+def utilaje_pe_harta(db: Session = Depends(get_db)):
+    return utilaje_ca_lista(db)
+
+
+@router.post("/simulare/pas")
+def un_pas_de_simulare(db: Session = Depends(get_db)):
+    # Mută utilajele un pas, apoi trimite noile poziții înapoi la hartă
+    pas_simulare(db)
+    return utilaje_ca_lista(db)

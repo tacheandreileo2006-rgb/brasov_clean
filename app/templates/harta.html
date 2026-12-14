@@ -3,7 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-    #harta { height: 70vh; border-radius: 8px; }
+    #harta { height: 68vh; border-radius: 8px; }
     .punct-legenda {
         display: inline-block; width: 12px; height: 12px;
         border-radius: 50%; margin-right: 4px;
@@ -13,12 +13,16 @@
 
 {% block continut %}
 <h2 class="mb-1">Hartă</h2>
-<p class="text-muted mb-2">Poziții DEMO, fictive, doar pentru testare.</p>
+<p class="text-muted mb-2">Poziții DEMO, simulate. Nu provin de la un GPS real.</p>
 
-<div class="d-flex flex-wrap gap-3 align-items-center small mb-2">
-    <span id="numar-utilaje" class="fw-semibold"></span>
-    <div id="legenda" class="d-flex flex-wrap gap-3"></div>
+<div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+    <button id="buton-simulare" class="btn btn-success btn-sm">▶ Pornește simularea</button>
+    <span id="stare-simulare" class="badge text-bg-secondary">Simulare oprită</span>
+    <span id="numar-utilaje" class="fw-semibold small"></span>
+    <span id="ultima-actualizare" class="small text-muted"></span>
 </div>
+
+<div id="legenda" class="d-flex flex-wrap gap-3 small mb-2"></div>
 
 <div id="harta" class="shadow-sm"></div>
 {% endblock %}
@@ -34,6 +38,10 @@
         'Autospecială de transport': '#d63384',
         'Alt utilaj': '#6c757d'
     };
+
+    const INTERVAL_MS = 2000;   // un pas de simulare la fiecare 2 secunde
+    const markere = {};         // id utilaj -> marker de pe hartă
+    let cronometru = null;      // null = simularea este oprită
 
     // Protejează pagina dacă un text conține caractere speciale HTML
     function esc(text) {
@@ -56,36 +64,79 @@
             culori[tip] + '"></span>' + tip + '</span>';
     }
 
-    // Cerem utilajele de la server și le punem pe hartă
-    fetch('/harta/utilaje.json')
-        .then(raspuns => raspuns.json())
-        .then(utilaje => {
-            document.getElementById('numar-utilaje').textContent = utilaje.length + ' utilaje pe hartă';
+    // Textul din fereastra care se deschide la click pe un utilaj
+    function continutPopup(u) {
+        return '<strong>' + esc(u.denumire) + '</strong><br>' +
+            'Nr. înmatriculare: ' + esc(u.numar) + '<br>' +
+            'ID utilaj: ' + u.id + '<br>' +
+            'Tip: ' + esc(u.tip) + '<br>' +
+            'Șofer / operator: ' + esc(u.personal) + '<br>' +
+            'Stare: ' + esc(u.status) + '<br>' +
+            'Zonă: ' + esc(u.zona) + '<br>' +
+            'Ultima poziție: ' + u.lat.toFixed(5) + ', ' + u.lng.toFixed(5) + '<br>' +
+            'Ultima actualizare: ' + esc(u.actualizare) + '<br>' +
+            'Operațiune curentă: —';
+    }
 
-            utilaje.forEach(u => {
-                const culoare = culori[u.tip] || '#6c757d';
-
+    // Desenează utilajele: creează markerul dacă nu există, altfel îl mută
+    function deseneaza(utilaje) {
+        utilaje.forEach(u => {
+            if (markere[u.id]) {
+                markere[u.id].setLatLng([u.lat, u.lng]);
+                markere[u.id].setPopupContent(continutPopup(u));
+            } else {
                 const marker = L.circleMarker([u.lat, u.lng], {
                     radius: 9,
                     color: '#ffffff',
                     weight: 2,
-                    fillColor: culoare,
+                    fillColor: culori[u.tip] || '#6c757d',
                     fillOpacity: 0.95
                 }).addTo(harta);
-
-                marker.bindPopup(
-                    '<strong>' + esc(u.denumire) + '</strong><br>' +
-                    'Nr. înmatriculare: ' + esc(u.numar) + '<br>' +
-                    'ID utilaj: ' + u.id + '<br>' +
-                    'Tip: ' + esc(u.tip) + '<br>' +
-                    'Șofer / operator: ' + esc(u.personal) + '<br>' +
-                    'Stare: ' + esc(u.status) + '<br>' +
-                    'Zonă: ' + esc(u.zona) + '<br>' +
-                    'Ultima poziție: ' + u.lat.toFixed(5) + ', ' + u.lng.toFixed(5) + '<br>' +
-                    'Ultima actualizare: ' + esc(u.actualizare) + '<br>' +
-                    'Operațiune curentă: —'
-                );
-            });
+                marker.bindPopup(continutPopup(u));
+                markere[u.id] = marker;
+            }
         });
+        document.getElementById('numar-utilaje').textContent = utilaje.length + ' utilaje pe hartă';
+        document.getElementById('ultima-actualizare').textContent =
+            'Ultima actualizare primită: ' + new Date().toLocaleTimeString('ro-RO');
+    }
+
+    // Încărcarea inițială a pozițiilor
+    function incarca() {
+        fetch('/harta/utilaje.json')
+            .then(raspuns => raspuns.json())
+            .then(deseneaza);
+    }
+
+    // Un pas de simulare: serverul mută utilajele și trimite pozițiile noi
+    function pasSimulare() {
+        fetch('/harta/simulare/pas', { method: 'POST' })
+            .then(raspuns => raspuns.json())
+            .then(deseneaza);
+    }
+
+    // Butonul de pornire / oprire
+    const buton = document.getElementById('buton-simulare');
+    const stare = document.getElementById('stare-simulare');
+
+    buton.addEventListener('click', () => {
+        if (cronometru === null) {
+            cronometru = setInterval(pasSimulare, INTERVAL_MS);
+            pasSimulare();
+            buton.textContent = '⏸ Oprește simularea';
+            buton.className = 'btn btn-danger btn-sm';
+            stare.textContent = 'Simulare pornită';
+            stare.className = 'badge text-bg-success';
+        } else {
+            clearInterval(cronometru);
+            cronometru = null;
+            buton.textContent = '▶ Pornește simularea';
+            buton.className = 'btn btn-success btn-sm';
+            stare.textContent = 'Simulare oprită';
+            stare.className = 'badge text-bg-secondary';
+        }
+    });
+
+    incarca();
 </script>
 {% endblock %}
