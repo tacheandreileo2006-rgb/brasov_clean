@@ -6,7 +6,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Angajat, Cartier, Operatiune, Utilaj
+from app.models import Angajat, Cartier, Operatiune, Sesizare, Utilaj
 from app.services.date_demo_operatiuni import TIPURI_OPERATIUNI
 from app.services.simulare import LAT_MAX, LAT_MIN, LNG_MAX, LNG_MIN
 from app.templating import templates
@@ -321,7 +321,8 @@ def sterge_operatiune(operatiune_id: int, db: Session = Depends(get_db)):
     operatiune = db.get(Operatiune, operatiune_id)
     if operatiune is None:
         raise HTTPException(status_code=404, detail="Operațiunea nu există")
-
+        # Sesizările legate de operațiune rămân, dar fără operațiune asociată
+    db.query(Sesizare).filter(Sesizare.operatiune_id == operatiune_id).update({"operatiune_id": None})
     db.delete(operatiune)
     db.commit()
     return RedirectResponse("/operatiuni", status_code=303)

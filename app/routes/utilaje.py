@@ -7,7 +7,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Cartier, Utilaj
+from app.models import Cartier, Operatiune, Utilaj
 from app.templating import templates
 
 # Toate rutele din acest fișier încep cu /utilaje
@@ -294,7 +294,8 @@ def sterge_utilaj(utilaj_id: int, db: Session = Depends(get_db)):
     # Angajații atribuiți rămân în baza de date, dar fără utilaj
     for angajat in utilaj.angajati:
         angajat.utilaj_id = None
-
+        # Operațiunile care foloseau utilajul rămân, dar fără utilaj
+    db.query(Operatiune).filter(Operatiune.utilaj_id == utilaj_id).update({"utilaj_id": None})
     db.delete(utilaj)
     db.commit()
     return RedirectResponse("/utilaje", status_code=303)

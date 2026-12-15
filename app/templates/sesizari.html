@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
 {% block continut %}
-<h2 class="mb-1">Sesizări</h2>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="mb-0">Sesizări</h2>
+    <a href="/sesizari/nou" class="btn btn-success">+ Adaugă sesizare</a>
+</div>
 <p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
 
 {% set culori_status = {
@@ -76,6 +79,7 @@
                     <th>Prioritate</th>
                     <th>Status</th>
                     <th>Operațiune asociată</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -92,10 +96,17 @@
                     <td><span class="badge text-bg-{{ culori_prioritate.get(s.prioritate, 'secondary') }}">{{ s.prioritate }}</span></td>
                     <td><span class="badge text-bg-{{ culori_status.get(s.status, 'secondary') }}">{{ s.status }}</span></td>
                     <td>{% if s.operatiune %}#{{ s.operatiune.id }} · {{ s.operatiune.tip }}{% else %}—{% endif %}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="/sesizari/{{ s.id }}/editare" class="btn btn-sm btn-outline-primary">Editează</a>
+                        <form method="post" action="/sesizari/{{ s.id }}/sterge" class="d-inline"
+                              onsubmit="return confirm('Sigur vrei să ștergi sesizarea #{{ s.id }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="8" class="text-center text-muted py-4">Nicio sesizare găsită.</td>
+                    <td colspan="9" class="text-center text-muted py-4">Nicio sesizare găsită.</td>
                 </tr>
                 {% endfor %}
             </tbody>

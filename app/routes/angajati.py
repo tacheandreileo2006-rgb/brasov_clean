@@ -7,7 +7,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.database import get_db
-from app.models import Angajat, Utilaj
+from app.models import Angajat, Operatiune, Utilaj
 from app.templating import templates
 
 # Toate rutele din acest fișier încep cu /angajati
@@ -267,7 +267,8 @@ def sterge_angajat(angajat_id: int, db: Session = Depends(get_db)):
     angajat = db.get(Angajat, angajat_id)
     if angajat is None:
         raise HTTPException(status_code=404, detail="Angajatul nu există")
-
+        # Operațiunile conduse de angajat rămân, dar fără responsabil
+    db.query(Operatiune).filter(Operatiune.angajat_id == angajat_id).update({"angajat_id": None})
     db.delete(angajat)
     db.commit()
     return RedirectResponse("/angajati", status_code=303)
