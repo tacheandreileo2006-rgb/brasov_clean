@@ -2,8 +2,8 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
-from app.models import Utilaj
-from app.services.simulare import pas_simulare
+from app.models import PunctColectare, Utilaj
+from app.services.simulare import pas_simulare, reseteaza_umplere
 from app.templating import templates
 
 router = APIRouter(prefix="/harta")
@@ -42,18 +42,60 @@ def utilaje_ca_lista(db: Session) -> list:
     return rezultat
 
 
+def puncte_ca_lista(db: Session) -> list:
+    puncte = (
+        db.query(PunctColectare)
+        .options(joinedload(PunctColectare.cartier))
+        .order_by(PunctColectare.id)
+        .all()
+    )
+
+    rezultat = []
+    for p in puncte:
+        rezultat.append(
+            {
+                "id": p.id,
+                "adresa": p.adresa,
+                "zona": p.cartier.nume if p.cartier else "—",
+                "tip": p.tip_colectare,
+                "containere": p.numar_containere,
+                "capacitate": p.capacitate_totala_l,
+                "grad": p.grad_umplere,
+                "nivel": p.nivel,
+                "ultima": p.ultima_colectare.strftime("%d.%m.%Y") if p.ultima_colectare else "—",
+                "urmatoarea": p.urmatoarea_colectare.strftime("%d.%m.%Y") if p.urmatoarea_colectare else "—",
+                "stare": p.stare,
+                "observatii": p.observatii or "—",
+                "lat": p.latitudine,
+                "lng": p.longitudine,
+            }
+        )
+    return rezultat
+
+
+def date_harta(db: Session) -> dict:
+    # Tot ce are nevoie harta: utilaje și puncte de colectare
+    return {"utilaje": utilaje_ca_lista(db), "puncte": puncte_ca_lista(db)}
+
+
 @router.get("")
 def pagina_harta(request: Request):
     return templates.TemplateResponse(request, "harta.html", {"pagina": "harta"})
 
 
-@router.get("/utilaje.json")
-def utilaje_pe_harta(db: Session = Depends(get_db)):
-    return utilaje_ca_lista(db)
+@router.get("/date.json")
+def date_pe_harta(db: Session = Depends(get_db)):
+    return date_harta(db)
 
 
 @router.post("/simulare/pas")
 def un_pas_de_simulare(db: Session = Depends(get_db)):
-    # Mută utilajele un pas, apoi trimite noile poziții înapoi la hartă
+    # Mută utilajele, umple puncte, apoi trimite noile date înapoi la hartă
     pas_simulare(db)
-    return utilaje_ca_lista(db)
+    return date_harta(db)
+
+
+@router.post("/simulare/reset-umplere")
+def reset_umplere(db: Session = Depends(get_db)):
+    reseteaza_umplere(db)
+    return date_harta(db)

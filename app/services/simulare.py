@@ -2,7 +2,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
-from app.models import Utilaj
+from app.models import PunctColectare, Utilaj
 from app.services.date_demo import POZITII_DEMO
 
 # Zonă de siguranță (aproximativă) în jurul Brașovului: nicio poziție nu iese din ea
@@ -25,6 +25,9 @@ PAS = 0.0005
 
 # Pentru fiecare utilaj (după id): spre ce punct din circuit se îndreaptă acum
 _tinta = {}
+
+# Câți pași de simulare au trecut de la pornirea serverului
+_numar_pasi = 0
 
 
 def muta_utilaj(u: Utilaj) -> None:
@@ -58,6 +61,18 @@ def muta_utilaj(u: Utilaj) -> None:
     u.ultima_actualizare_pozitie = datetime.now()
 
 
+def umple_puncte(db: Session) -> None:
+    # Gradul de umplere crește treptat la punctele funcționale (simulare)
+    global _numar_pasi
+    _numar_pasi += 1
+
+    puncte = db.query(PunctColectare).filter(PunctColectare.stare == "Funcțional").all()
+    for p in puncte:
+        # Fiecare punct crește la fiecare al treilea pas, în momente diferite
+        if (p.id + _numar_pasi) % 3 == 0:
+            p.grad_umplere = min(p.grad_umplere + 2, 100)
+
+
 def pas_simulare(db: Session) -> None:
     # Se mișcă doar utilajele în activitate care au o poziție cunoscută
     utilaje = (
@@ -71,4 +86,13 @@ def pas_simulare(db: Session) -> None:
     )
     for u in utilaje:
         muta_utilaj(u)
+
+    umple_puncte(db)
+    db.commit()
+
+
+def reseteaza_umplere(db: Session) -> None:
+    # Readuce gradele de umplere la valorile DEMO inițiale
+    for p in db.query(PunctColectare).all():
+        p.grad_umplere = ((p.id - 1) * 37) % 101
     db.commit()

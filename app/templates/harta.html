@@ -3,34 +3,42 @@
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-    #harta { height: 62vh; border-radius: 8px; }
+    #harta { height: 60vh; border-radius: 8px; }
     .punct-legenda {
         display: inline-block; width: 12px; height: 12px;
         border-radius: 50%; margin-right: 4px;
+    }
+    .patrat-legenda {
+        display: inline-block; width: 12px; height: 12px;
+        border-radius: 3px; margin-right: 4px;
     }
 </style>
 {% endblock %}
 
 {% block continut %}
 <h2 class="mb-1">Hartă</h2>
-<p class="text-muted mb-2">Poziții DEMO, simulate. Nu provin de la un GPS real.</p>
+<p class="text-muted mb-2">Poziții și grade de umplere DEMO, simulate. Nu provin de la un GPS sau de la senzori reali.</p>
 
-<div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <button id="buton-simulare" class="btn btn-success btn-sm">▶ Pornește simularea</button>
     <span id="stare-simulare" class="badge text-bg-secondary">Simulare oprită</span>
-    <span id="numar-utilaje" class="fw-semibold small"></span>
+    <button id="buton-reset" class="btn btn-outline-secondary btn-sm">↺ Resetează umplerea (DEMO)</button>
     <span id="ultima-actualizare" class="small text-muted"></span>
+</div>
+
+<div class="small fw-semibold mb-2">
+    <span id="numar-utilaje"></span> &middot; <span id="numar-puncte"></span>
 </div>
 
 <div class="row g-2 mb-2">
     <div class="col-6 col-md-3">
         <select id="filtru-tip" class="form-select form-select-sm">
-            <option value="">Toate tipurile</option>
+            <option value="">Toate tipurile de utilaje</option>
         </select>
     </div>
     <div class="col-6 col-md-3">
         <select id="filtru-stare" class="form-select form-select-sm">
-            <option value="">Toate stările</option>
+            <option value="">Toate stările utilajelor</option>
         </select>
     </div>
     <div class="col-6 col-md-3">
@@ -40,14 +48,19 @@
     </div>
     <div class="col-6 col-md-3">
         <select id="filtru-activitate" class="form-select form-select-sm">
-            <option value="">Active și inactive</option>
-            <option value="active">Doar active</option>
-            <option value="inactive">Doar inactive</option>
+            <option value="">Utilaje active și inactive</option>
+            <option value="active">Doar utilaje active</option>
+            <option value="inactive">Doar utilaje inactive</option>
         </select>
     </div>
-</div>
-
-<div class="row g-2 mb-2">
+    <div class="col-6 col-md-3">
+        <select id="filtru-puncte" class="form-select form-select-sm">
+            <option value="toate">Puncte de colectare: toate</option>
+            <option value="peste70">Doar aproape pline și urgente (70%+)</option>
+            <option value="urgent">Doar urgente (90%+)</option>
+            <option value="ascunse">Ascunde punctele</option>
+        </select>
+    </div>
     <div class="col-12 col-md-6">
         <select id="urmareste" class="form-select form-select-sm">
             <option value="">Urmărește un utilaj: niciunul</option>
@@ -63,7 +76,7 @@
 {% block scripturi %}
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-    // Culoarea markerului, în funcție de tipul utilajului
+    // Culoarea markerului de utilaj, în funcție de tipul utilajului
     const culori = {
         'Mașină de colectare': '#0d6efd',
         'Mașină de spălat străzi': '#0aa2c0',
@@ -72,11 +85,19 @@
         'Alt utilaj': '#6c757d'
     };
 
+    // Culoarea punctului de colectare, în funcție de gradul de umplere
+    const culoriPuncte = {
+        'normal': '#198754',
+        'aproape plin': '#ffc107',
+        'urgent': '#dc3545'
+    };
+
     const STARI = ['Disponibil', 'În activitate', 'În mentenanță', 'Defect', 'Retras din activitate'];
     const INTERVAL_MS = 2000;   // un pas de simulare la fiecare 2 secunde
 
     const markere = {};         // id utilaj -> marker de pe hartă
-    let ultimeleDate = [];      // ultima listă de utilaje primită de la server
+    const markerePuncte = {};   // id punct -> marker de pe hartă
+    let ultimeleDate = { utilaje: [], puncte: [] };   // ultimele date primite de la server
     let urmaritId = null;       // id-ul utilajului urmărit (null = niciunul)
     let cronometru = null;      // null = simularea este oprită
 
@@ -85,6 +106,7 @@
     const elStare = document.getElementById('filtru-stare');
     const elZona = document.getElementById('filtru-zona');
     const elActivitate = document.getElementById('filtru-activitate');
+    const elPuncte = document.getElementById('filtru-puncte');
     const elUrmareste = document.getElementById('urmareste');
 
     // Protejează pagina dacă un text conține caractere speciale HTML
@@ -107,8 +129,15 @@
         legenda.innerHTML += '<span><span class="punct-legenda" style="background:' +
             culori[tip] + '"></span>' + tip + '</span>';
     }
+    legenda.innerHTML += '<span><span class="patrat-legenda" style="background:' +
+        culoriPuncte['normal'] + '"></span>Punct: normal (sub 70%)</span>';
+    legenda.innerHTML += '<span><span class="patrat-legenda" style="background:' +
+        culoriPuncte['aproape plin'] + '"></span>Punct: aproape plin (70–89%)</span>';
+    legenda.innerHTML += '<span><span class="patrat-legenda" style="background:' +
+        culoriPuncte['urgent'] + '"></span>Punct: urgent (90%+)</span>';
 
-    // Textul din fereastra care se deschide la click pe un utilaj
+    // ---------- Utilaje ----------
+
     function continutPopup(u) {
         return '<strong>' + esc(u.denumire) + '</strong><br>' +
             'Nr. înmatriculare: ' + esc(u.numar) + '<br>' +
@@ -122,35 +151,8 @@
             'Operațiune curentă: —';
     }
 
-    // Adaugă opțiuni într-o listă derulantă
-    function adaugaOptiuni(select, valori) {
-        valori.forEach(v => {
-            const o = document.createElement('option');
-            o.value = v;
-            o.textContent = v;
-            select.appendChild(o);
-        });
-    }
-
-    // Completează listele (o singură dată, la încărcarea paginii)
-    function completeazaListe(utilaje) {
-        adaugaOptiuni(elTip, Object.keys(culori));
-        adaugaOptiuni(elStare, STARI);
-
-        const zone = [...new Set(utilaje.map(u => u.zona))]
-            .sort((a, b) => a.localeCompare(b, 'ro'));
-        adaugaOptiuni(elZona, zone);
-
-        utilaje.forEach(u => {
-            const o = document.createElement('option');
-            o.value = u.id;
-            o.textContent = u.denumire + ' (' + u.numar + ')';
-            elUrmareste.appendChild(o);
-        });
-    }
-
     // Un utilaj trece de filtre dacă îndeplinește toate condițiile alese
-    function trecePrinFiltre(u) {
+    function utilajVizibil(u) {
         if (elTip.value && u.tip !== elTip.value) return false;
         if (elStare.value && u.status !== elStare.value) return false;
         if (elZona.value && u.zona !== elZona.value) return false;
@@ -159,9 +161,7 @@
         return true;
     }
 
-    // Desenează utilajele: creează markerul, îl mută, îl afișează sau îl ascunde
-    function deseneaza(utilaje) {
-        ultimeleDate = utilaje;
+    function deseneazaUtilaje(utilaje) {
         let afisate = 0;
 
         utilaje.forEach(u => {
@@ -182,8 +182,7 @@
                 markere[u.id] = marker;
             }
 
-            // Afișat sau ascuns, după filtre
-            const vizibil = trecePrinFiltre(u);
+            const vizibil = utilajVizibil(u);
             if (vizibil) {
                 afisate++;
                 if (!harta.hasLayer(marker)) marker.addTo(harta);
@@ -205,21 +204,118 @@
 
         document.getElementById('numar-utilaje').textContent =
             afisate + ' din ' + utilaje.length + ' utilaje afișate';
+    }
+
+    // ---------- Puncte de colectare ----------
+
+    function iconPunct(p) {
+        return L.divIcon({
+            className: 'icon-punct',
+            html: '<div style="width:16px;height:16px;border-radius:3px;background:' +
+                culoriPuncte[p.nivel] +
+                ';border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6)"></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+        });
+    }
+
+    function continutPunct(p) {
+        return '<strong>Punct de colectare #' + p.id + '</strong><br>' +
+            'Adresă: ' + esc(p.adresa) + '<br>' +
+            'Cartier: ' + esc(p.zona) + '<br>' +
+            'Coordonate: ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + '<br>' +
+            'Tip colectare: ' + esc(p.tip) + '<br>' +
+            'Containere: ' + p.containere + ' (capacitate ' + p.capacitate + ' L)<br>' +
+            'Grad de umplere: <strong>' + p.grad + '%</strong><br>' +
+            'Ultima colectare: ' + esc(p.ultima) + '<br>' +
+            'Următoarea colectare: ' + esc(p.urmatoarea) + '<br>' +
+            'Stare: ' + esc(p.stare) + '<br>' +
+            'Observații: ' + esc(p.observatii);
+    }
+
+    function punctVizibil(p) {
+        if (elPuncte.value === 'ascunse') return false;
+        if (elPuncte.value === 'urgent' && p.nivel !== 'urgent') return false;
+        if (elPuncte.value === 'peste70' && p.nivel === 'normal') return false;
+        if (elZona.value && p.zona !== elZona.value) return false;
+        return true;
+    }
+
+    function deseneazaPuncte(puncte) {
+        let afisate = 0;
+
+        puncte.forEach(p => {
+            let marker = markerePuncte[p.id];
+
+            if (marker) {
+                marker.setIcon(iconPunct(p));
+                marker.setPopupContent(continutPunct(p));
+            } else {
+                marker = L.marker([p.lat, p.lng], { icon: iconPunct(p) });
+                marker.bindPopup(continutPunct(p));
+                markerePuncte[p.id] = marker;
+            }
+
+            if (punctVizibil(p)) {
+                afisate++;
+                if (!harta.hasLayer(marker)) marker.addTo(harta);
+            } else if (harta.hasLayer(marker)) {
+                harta.removeLayer(marker);
+            }
+        });
+
+        document.getElementById('numar-puncte').textContent =
+            afisate + ' din ' + puncte.length + ' puncte afișate';
+    }
+
+    // ---------- Comun ----------
+
+    function deseneaza(date) {
+        ultimeleDate = date;
+        deseneazaUtilaje(date.utilaje);
+        deseneazaPuncte(date.puncte);
         document.getElementById('ultima-actualizare').textContent =
             'Ultima actualizare primită: ' + new Date().toLocaleTimeString('ro-RO');
     }
 
-    // Încărcarea inițială a pozițiilor
+    // Adaugă opțiuni într-o listă derulantă
+    function adaugaOptiuni(select, valori) {
+        valori.forEach(v => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            select.appendChild(o);
+        });
+    }
+
+    // Completează listele (o singură dată, la încărcarea paginii)
+    function completeazaListe(date) {
+        adaugaOptiuni(elTip, Object.keys(culori));
+        adaugaOptiuni(elStare, STARI);
+
+        const toateZonele = date.utilaje.map(u => u.zona).concat(date.puncte.map(p => p.zona));
+        const zone = [...new Set(toateZonele)].sort((a, b) => a.localeCompare(b, 'ro'));
+        adaugaOptiuni(elZona, zone);
+
+        date.utilaje.forEach(u => {
+            const o = document.createElement('option');
+            o.value = u.id;
+            o.textContent = u.denumire + ' (' + u.numar + ')';
+            elUrmareste.appendChild(o);
+        });
+    }
+
+    // Încărcarea inițială
     function incarca() {
-        fetch('/harta/utilaje.json')
+        fetch('/harta/date.json')
             .then(raspuns => raspuns.json())
-            .then(utilaje => {
-                completeazaListe(utilaje);
-                deseneaza(utilaje);
+            .then(date => {
+                completeazaListe(date);
+                deseneaza(date);
             });
     }
 
-    // Un pas de simulare: serverul mută utilajele și trimite pozițiile noi
+    // Un pas de simulare: serverul mută utilajele, umple punctele și trimite datele noi
     function pasSimulare() {
         fetch('/harta/simulare/pas', { method: 'POST' })
             .then(raspuns => raspuns.json())
@@ -227,7 +323,7 @@
     }
 
     // Când se schimbă un filtru, redesenăm cu datele pe care le avem deja
-    [elTip, elStare, elZona, elActivitate].forEach(el => {
+    [elTip, elStare, elZona, elActivitate, elPuncte].forEach(el => {
         el.addEventListener('change', () => deseneaza(ultimeleDate));
     });
 
@@ -235,10 +331,17 @@
     elUrmareste.addEventListener('change', () => {
         urmaritId = elUrmareste.value ? Number(elUrmareste.value) : null;
         deseneaza(ultimeleDate);
-        const u = ultimeleDate.find(x => x.id === urmaritId);
+        const u = ultimeleDate.utilaje.find(x => x.id === urmaritId);
         if (u) {
             harta.flyTo([u.lat, u.lng], 16);
         }
+    });
+
+    // Butonul de resetare a umplerii
+    document.getElementById('buton-reset').addEventListener('click', () => {
+        fetch('/harta/simulare/reset-umplere', { method: 'POST' })
+            .then(raspuns => raspuns.json())
+            .then(deseneaza);
     });
 
     // Butonul de pornire / oprire
