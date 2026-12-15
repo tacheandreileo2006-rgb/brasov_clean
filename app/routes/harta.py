@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
-from app.models import PunctColectare, Utilaj
+from app.models import Operatiune, PunctColectare, Utilaj
 from app.services.simulare import pas_simulare, reseteaza_umplere
 from app.templating import templates
 
@@ -73,9 +73,54 @@ def puncte_ca_lista(db: Session) -> list:
     return rezultat
 
 
+def operatiuni_ca_lista(db: Session) -> list:
+    # Doar operațiunile care au o locație
+    operatiuni = (
+        db.query(Operatiune)
+        .options(
+            joinedload(Operatiune.cartier),
+            joinedload(Operatiune.utilaj),
+            joinedload(Operatiune.angajat),
+        )
+        .filter(Operatiune.latitudine.isnot(None), Operatiune.longitudine.isnot(None))
+        .order_by(Operatiune.data, Operatiune.ora_inceput)
+        .all()
+    )
+
+    rezultat = []
+    for o in operatiuni:
+        ore = o.ora_inceput.strftime("%H:%M")
+        if o.ora_sfarsit:
+            ore += " – " + o.ora_sfarsit.strftime("%H:%M")
+
+        rezultat.append(
+            {
+                "id": o.id,
+                "tip": o.tip,
+                "data_iso": o.data.isoformat(),
+                "data": o.data.strftime("%d.%m.%Y"),
+                "ore": ore,
+                "zona": o.cartier.nume if o.cartier else "—",
+                "strada": o.strada,
+                "utilaj": o.utilaj.numar_inmatriculare if o.utilaj else "—",
+                "responsabil": f"{o.angajat.prenume} {o.angajat.nume}" if o.angajat else "—",
+                "status": o.status,
+                "cantitate": f"{o.cantitate_deseuri_kg} kg" if o.cantitate_deseuri_kg else "—",
+                "observatii": o.observatii or "—",
+                "lat": o.latitudine,
+                "lng": o.longitudine,
+            }
+        )
+    return rezultat
+
+
 def date_harta(db: Session) -> dict:
-    # Tot ce are nevoie harta: utilaje și puncte de colectare
-    return {"utilaje": utilaje_ca_lista(db), "puncte": puncte_ca_lista(db)}
+    # Tot ce are nevoie harta: utilaje, puncte de colectare și operațiuni
+    return {
+        "utilaje": utilaje_ca_lista(db),
+        "puncte": puncte_ca_lista(db),
+        "operatiuni": operatiuni_ca_lista(db),
+    }
 
 
 @router.get("")
@@ -90,7 +135,7 @@ def date_pe_harta(db: Session = Depends(get_db)):
 
 @router.post("/simulare/pas")
 def un_pas_de_simulare(db: Session = Depends(get_db)):
-    # Mută utilajele, umple puncte, apoi trimite noile date înapoi la hartă
+    # Mută utilajele, umple punctele, apoi trimite noile date înapoi la hartă
     pas_simulare(db)
     return date_harta(db)
 

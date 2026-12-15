@@ -3,7 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-    #harta { height: 60vh; border-radius: 8px; }
+    #harta { height: 56vh; border-radius: 8px; }
     .punct-legenda {
         display: inline-block; width: 12px; height: 12px;
         border-radius: 50%; margin-right: 4px;
@@ -12,12 +12,16 @@
         display: inline-block; width: 12px; height: 12px;
         border-radius: 3px; margin-right: 4px;
     }
+    .cerc-legenda {
+        display: inline-block; width: 12px; height: 12px;
+        border-radius: 50%; margin-right: 4px; background: #fff;
+    }
 </style>
 {% endblock %}
 
 {% block continut %}
 <h2 class="mb-1">Hartă</h2>
-<p class="text-muted mb-2">Poziții și grade de umplere DEMO, simulate. Nu provin de la un GPS sau de la senzori reali.</p>
+<p class="text-muted mb-2">Poziții, grade de umplere și operațiuni DEMO, simulate. Nu provin de la un GPS sau de la senzori reali.</p>
 
 <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <button id="buton-simulare" class="btn btn-success btn-sm">▶ Pornește simularea</button>
@@ -27,7 +31,9 @@
 </div>
 
 <div class="small fw-semibold mb-2">
-    <span id="numar-utilaje"></span> &middot; <span id="numar-puncte"></span>
+    <span id="numar-utilaje"></span> &middot;
+    <span id="numar-puncte"></span> &middot;
+    <span id="numar-operatiuni"></span>
 </div>
 
 <div class="row g-2 mb-2">
@@ -61,6 +67,23 @@
             <option value="ascunse">Ascunde punctele</option>
         </select>
     </div>
+    <div class="col-6 col-md-3">
+        <select id="filtru-op-tip" class="form-select form-select-sm">
+            <option value="">Operațiuni: toate tipurile</option>
+            <option value="ascunse">Ascunde operațiunile</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select id="filtru-op-status" class="form-select form-select-sm">
+            <option value="">Operațiuni: toate statusurile</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select id="filtru-op-data" class="form-select form-select-sm">
+            <option value="">Operațiuni: toate datele</option>
+            <option value="azi">Operațiuni: doar azi</option>
+        </select>
+    </div>
     <div class="col-12 col-md-6">
         <select id="urmareste" class="form-select form-select-sm">
             <option value="">Urmărește un utilaj: niciunul</option>
@@ -68,7 +91,8 @@
     </div>
 </div>
 
-<div id="legenda" class="d-flex flex-wrap gap-3 small mb-2"></div>
+<div id="legenda" class="d-flex flex-wrap gap-3 small mb-1"></div>
+<div id="legenda-operatiuni" class="d-flex flex-wrap gap-3 small mb-2"></div>
 
 <div id="harta" class="shadow-sm"></div>
 {% endblock %}
@@ -92,12 +116,31 @@
         'urgent': '#dc3545'
     };
 
+    // Culoarea conturului unei operațiuni, în funcție de status
+    const culoriStatusOp = {
+        'Planificată': '#0d6efd',
+        'În desfășurare': '#fd7e14',
+        'Finalizată': '#198754',
+        'Anulată': '#6c757d'
+    };
+
+    // Emoji pentru fiecare tip de operațiune
+    const emojiOp = {
+        'Colectare deșeuri': '🗑️',
+        'Spălare străzi': '💧',
+        'Măturare străzi': '🧹',
+        'Curățare puncte de colectare': '🧽',
+        'Transport deșeuri': '🚛',
+        'Intervenții speciale': '⚠️'
+    };
+
     const STARI = ['Disponibil', 'În activitate', 'În mentenanță', 'Defect', 'Retras din activitate'];
     const INTERVAL_MS = 2000;   // un pas de simulare la fiecare 2 secunde
 
     const markere = {};         // id utilaj -> marker de pe hartă
     const markerePuncte = {};   // id punct -> marker de pe hartă
-    let ultimeleDate = { utilaje: [], puncte: [] };   // ultimele date primite de la server
+    const markereOp = {};       // id operațiune -> marker de pe hartă
+    let ultimeleDate = { utilaje: [], puncte: [], operatiuni: [] };   // ultimele date primite
     let urmaritId = null;       // id-ul utilajului urmărit (null = niciunul)
     let cronometru = null;      // null = simularea este oprită
 
@@ -107,6 +150,9 @@
     const elZona = document.getElementById('filtru-zona');
     const elActivitate = document.getElementById('filtru-activitate');
     const elPuncte = document.getElementById('filtru-puncte');
+    const elOpTip = document.getElementById('filtru-op-tip');
+    const elOpStatus = document.getElementById('filtru-op-status');
+    const elOpData = document.getElementById('filtru-op-data');
     const elUrmareste = document.getElementById('urmareste');
 
     // Protejează pagina dacă un text conține caractere speciale HTML
@@ -116,6 +162,14 @@
         return d.innerHTML;
     }
 
+    // Data de azi, în formatul AAAA-LL-ZZ, ca să o putem compara cu cea a operațiunilor
+    function dataAzi() {
+        const d = new Date();
+        return d.getFullYear() + '-' +
+            String(d.getMonth() + 1).padStart(2, '0') + '-' +
+            String(d.getDate()).padStart(2, '0');
+    }
+
     // Harta, centrată pe Brașov
     const harta = L.map('harta').setView([45.6427, 25.5887], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -123,7 +177,7 @@
         attribution: '&copy; Contribuitorii <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(harta);
 
-    // Legenda
+    // Legenda utilajelor și a punctelor
     const legenda = document.getElementById('legenda');
     for (const tip in culori) {
         legenda.innerHTML += '<span><span class="punct-legenda" style="background:' +
@@ -135,6 +189,18 @@
         culoriPuncte['aproape plin'] + '"></span>Punct: aproape plin (70–89%)</span>';
     legenda.innerHTML += '<span><span class="patrat-legenda" style="background:' +
         culoriPuncte['urgent'] + '"></span>Punct: urgent (90%+)</span>';
+
+    // Legenda operațiunilor
+    const legendaOp = document.getElementById('legenda-operatiuni');
+    for (const status in culoriStatusOp) {
+        legendaOp.innerHTML += '<span><span class="cerc-legenda" style="border:3px solid ' +
+            culoriStatusOp[status] + '"></span>Operațiune: ' + status.toLowerCase() + '</span>';
+    }
+    let textTipuri = [];
+    for (const tip in emojiOp) {
+        textTipuri.push(emojiOp[tip] + ' ' + tip.toLowerCase());
+    }
+    legendaOp.innerHTML += '<span class="text-muted">' + textTipuri.join(' · ') + '</span>';
 
     // ---------- Utilaje ----------
 
@@ -268,12 +334,75 @@
             afisate + ' din ' + puncte.length + ' puncte afișate';
     }
 
+    // ---------- Operațiuni ----------
+
+    function iconOperatiune(o) {
+        return L.divIcon({
+            className: 'icon-operatiune',
+            html: '<div style="width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid ' +
+                (culoriStatusOp[o.status] || '#6c757d') +
+                ';display:flex;align-items:center;justify-content:center;font-size:14px;' +
+                'box-shadow:0 0 3px rgba(0,0,0,.6)">' + (emojiOp[o.tip] || '•') + '</div>',
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+        });
+    }
+
+    function continutOperatiune(o) {
+        return '<strong>Operațiune #' + o.id + ': ' + esc(o.tip) + '</strong><br>' +
+            'Data: ' + esc(o.data) + ', ' + esc(o.ore) + '<br>' +
+            'Cartier: ' + esc(o.zona) + '<br>' +
+            'Stradă: ' + esc(o.strada) + '<br>' +
+            'Utilaj: ' + esc(o.utilaj) + '<br>' +
+            'Responsabil: ' + esc(o.responsabil) + '<br>' +
+            'Status: <strong>' + esc(o.status) + '</strong><br>' +
+            'Cantitate deșeuri: ' + esc(o.cantitate) + '<br>' +
+            'Observații: ' + esc(o.observatii);
+    }
+
+    function operatiuneVizibila(o) {
+        if (elOpTip.value === 'ascunse') return false;
+        if (elOpTip.value && o.tip !== elOpTip.value) return false;
+        if (elOpStatus.value && o.status !== elOpStatus.value) return false;
+        if (elOpData.value === 'azi' && o.data_iso !== dataAzi()) return false;
+        if (elZona.value && o.zona !== elZona.value) return false;
+        return true;
+    }
+
+    function deseneazaOperatiuni(operatiuni) {
+        let afisate = 0;
+
+        operatiuni.forEach(o => {
+            let marker = markereOp[o.id];
+
+            if (marker) {
+                marker.setIcon(iconOperatiune(o));
+                marker.setPopupContent(continutOperatiune(o));
+            } else {
+                marker = L.marker([o.lat, o.lng], { icon: iconOperatiune(o) });
+                marker.bindPopup(continutOperatiune(o));
+                markereOp[o.id] = marker;
+            }
+
+            if (operatiuneVizibila(o)) {
+                afisate++;
+                if (!harta.hasLayer(marker)) marker.addTo(harta);
+            } else if (harta.hasLayer(marker)) {
+                harta.removeLayer(marker);
+            }
+        });
+
+        document.getElementById('numar-operatiuni').textContent =
+            afisate + ' din ' + operatiuni.length + ' operațiuni afișate';
+    }
+
     // ---------- Comun ----------
 
     function deseneaza(date) {
         ultimeleDate = date;
         deseneazaUtilaje(date.utilaje);
         deseneazaPuncte(date.puncte);
+        deseneazaOperatiuni(date.operatiuni);
         document.getElementById('ultima-actualizare').textContent =
             'Ultima actualizare primită: ' + new Date().toLocaleTimeString('ro-RO');
     }
@@ -292,8 +421,12 @@
     function completeazaListe(date) {
         adaugaOptiuni(elTip, Object.keys(culori));
         adaugaOptiuni(elStare, STARI);
+        adaugaOptiuni(elOpTip, Object.keys(emojiOp));
+        adaugaOptiuni(elOpStatus, Object.keys(culoriStatusOp));
 
-        const toateZonele = date.utilaje.map(u => u.zona).concat(date.puncte.map(p => p.zona));
+        const toateZonele = date.utilaje.map(u => u.zona)
+            .concat(date.puncte.map(p => p.zona))
+            .concat(date.operatiuni.map(o => o.zona));
         const zone = [...new Set(toateZonele)].sort((a, b) => a.localeCompare(b, 'ro'));
         adaugaOptiuni(elZona, zone);
 
@@ -323,7 +456,7 @@
     }
 
     // Când se schimbă un filtru, redesenăm cu datele pe care le avem deja
-    [elTip, elStare, elZona, elActivitate, elPuncte].forEach(el => {
+    [elTip, elStare, elZona, elActivitate, elPuncte, elOpTip, elOpStatus, elOpData].forEach(el => {
         el.addEventListener('change', () => deseneaza(ultimeleDate));
     });
 

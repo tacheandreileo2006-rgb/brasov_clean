@@ -3,6 +3,7 @@ from datetime import date, time, timedelta
 from sqlalchemy.orm import Session
 
 from app.models import Angajat, Cartier, Operatiune, Utilaj
+from app.services.date_demo import POZITII_DEMO
 
 TIPURI_OPERATIUNI = [
     "Colectare deșeuri",
@@ -22,6 +23,10 @@ TIP_UTILAJ = {
     "Transport deșeuri": "Autospecială de transport",
     "Intervenții speciale": "Alt utilaj",
 }
+
+# Mici deplasări (lat, lng) față de punctul de bază al cartierului,
+# pentru cele două operațiuni DEMO dintr-un cartier
+DEPLASARI = [(0.0008, 0.0012), (-0.0010, -0.0008)]
 
 
 def populeaza_operatiuni_demo(db: Session) -> None:
@@ -62,6 +67,11 @@ def populeaza_operatiuni_demo(db: Session) -> None:
         if tip in ("Colectare deșeuri", "Transport deșeuri") and status == "Finalizată":
             cantitate = 800 + i * 150
 
+        # Locația: lângă punctul de bază al cartierului (fictivă)
+        idx_cartier = i % len(cartiere)
+        baza_lat, baza_lng = POZITII_DEMO[idx_cartier % len(POZITII_DEMO)]
+        d_lat, d_lng = DEPLASARI[(i // len(cartiere)) % len(DEPLASARI)]
+
         operatiuni.append(
             Operatiune(
                 tip=tip,
@@ -71,7 +81,9 @@ def populeaza_operatiuni_demo(db: Session) -> None:
                 strada=f"Strada Demo {i + 1}",
                 status=status,
                 cantitate_deseuri_kg=cantitate,
-                cartier=cartiere[i % len(cartiere)],
+                latitudine=baza_lat + d_lat,
+                longitudine=baza_lng + d_lng,
+                cartier=cartiere[idx_cartier],
                 utilaj=utilaj,
                 angajat=angajat,
             )

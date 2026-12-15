@@ -20,6 +20,10 @@ class Operatiune(Base):
     cantitate_deseuri_kg: Mapped[Optional[int]] = mapped_column(default=None)
     observatii: Mapped[Optional[str]] = mapped_column(Text, default=None)
 
+    # Locația operațiunii pe hartă (opțională)
+    latitudine: Mapped[Optional[float]] = mapped_column(default=None)
+    longitudine: Mapped[Optional[float]] = mapped_column(default=None)
+
     # Trei chei străine: cartierul, utilajul și angajatul responsabil
     cartier_id: Mapped[Optional[int]] = mapped_column(ForeignKey("cartiere.id"), default=None)
     utilaj_id: Mapped[Optional[int]] = mapped_column(ForeignKey("utilaje.id"), default=None)
