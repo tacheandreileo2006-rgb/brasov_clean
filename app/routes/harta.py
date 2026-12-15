@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.database import get_db
-from app.models import Operatiune, PunctColectare, Utilaj
+from app.models import Operatiune, PunctColectare, Sesizare, Utilaj
 from app.services.simulare import pas_simulare, reseteaza_umplere
 from app.templating import templates
 
@@ -114,12 +114,43 @@ def operatiuni_ca_lista(db: Session) -> list:
     return rezultat
 
 
+def sesizari_ca_lista(db: Session) -> list:
+    # Doar sesizările care au o locație
+    sesizari = (
+        db.query(Sesizare)
+        .options(joinedload(Sesizare.cartier), joinedload(Sesizare.operatiune))
+        .filter(Sesizare.latitudine.isnot(None), Sesizare.longitudine.isnot(None))
+        .order_by(Sesizare.data, Sesizare.id)
+        .all()
+    )
+
+    rezultat = []
+    for s in sesizari:
+        rezultat.append(
+            {
+                "id": s.id,
+                "data": s.data.strftime("%d.%m.%Y"),
+                "tip": s.tip,
+                "adresa": s.adresa,
+                "zona": s.cartier.nume if s.cartier else "—",
+                "descriere": s.descriere,
+                "prioritate": s.prioritate,
+                "status": s.status,
+                "operatiune": f"#{s.operatiune.id} · {s.operatiune.tip}" if s.operatiune else "—",
+                "lat": s.latitudine,
+                "lng": s.longitudine,
+            }
+        )
+    return rezultat
+
+
 def date_harta(db: Session) -> dict:
-    # Tot ce are nevoie harta: utilaje, puncte de colectare și operațiuni
+    # Tot ce are nevoie harta: utilaje, puncte, operațiuni și sesizări
     return {
         "utilaje": utilaje_ca_lista(db),
         "puncte": puncte_ca_lista(db),
         "operatiuni": operatiuni_ca_lista(db),
+        "sesizari": sesizari_ca_lista(db),
     }
 
 

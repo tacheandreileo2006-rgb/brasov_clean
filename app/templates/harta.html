@@ -3,7 +3,7 @@
 {% block head %}
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
-    #harta { height: 56vh; border-radius: 8px; }
+    #harta { height: 52vh; border-radius: 8px; }
     .punct-legenda {
         display: inline-block; width: 12px; height: 12px;
         border-radius: 50%; margin-right: 4px;
@@ -16,12 +16,16 @@
         display: inline-block; width: 12px; height: 12px;
         border-radius: 50%; margin-right: 4px; background: #fff;
     }
+    .romb-legenda {
+        display: inline-block; width: 10px; height: 10px;
+        transform: rotate(45deg); margin-right: 6px;
+    }
 </style>
 {% endblock %}
 
 {% block continut %}
 <h2 class="mb-1">Hartă</h2>
-<p class="text-muted mb-2">Poziții, grade de umplere și operațiuni DEMO, simulate. Nu provin de la un GPS sau de la senzori reali.</p>
+<p class="text-muted mb-2">Poziții, grade de umplere, operațiuni și sesizări DEMO, simulate. Nu provin de la un GPS sau de la senzori reali.</p>
 
 <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
     <button id="buton-simulare" class="btn btn-success btn-sm">▶ Pornește simularea</button>
@@ -33,7 +37,8 @@
 <div class="small fw-semibold mb-2">
     <span id="numar-utilaje"></span> &middot;
     <span id="numar-puncte"></span> &middot;
-    <span id="numar-operatiuni"></span>
+    <span id="numar-operatiuni"></span> &middot;
+    <span id="numar-sesizari"></span>
 </div>
 
 <div class="row g-2 mb-2">
@@ -84,7 +89,23 @@
             <option value="azi">Operațiuni: doar azi</option>
         </select>
     </div>
-    <div class="col-12 col-md-6">
+    <div class="col-6 col-md-3">
+        <select id="filtru-ses-tip" class="form-select form-select-sm">
+            <option value="">Sesizări: toate tipurile</option>
+            <option value="ascunse">Ascunde sesizările</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select id="filtru-ses-status" class="form-select form-select-sm">
+            <option value="">Sesizări: toate statusurile</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
+        <select id="filtru-ses-prioritate" class="form-select form-select-sm">
+            <option value="">Sesizări: toate prioritățile</option>
+        </select>
+    </div>
+    <div class="col-6 col-md-3">
         <select id="urmareste" class="form-select form-select-sm">
             <option value="">Urmărește un utilaj: niciunul</option>
         </select>
@@ -92,7 +113,8 @@
 </div>
 
 <div id="legenda" class="d-flex flex-wrap gap-3 small mb-1"></div>
-<div id="legenda-operatiuni" class="d-flex flex-wrap gap-3 small mb-2"></div>
+<div id="legenda-operatiuni" class="d-flex flex-wrap gap-3 small mb-1"></div>
+<div id="legenda-sesizari" class="d-flex flex-wrap gap-3 small mb-2"></div>
 
 <div id="harta" class="shadow-sm"></div>
 {% endblock %}
@@ -134,13 +156,22 @@
         'Intervenții speciale': '⚠️'
     };
 
+    // Culoarea rombului unei sesizări, în funcție de prioritate
+    const culoriPrioritate = {
+        'Scăzută': '#0dcaf0',
+        'Medie': '#fd7e14',
+        'Ridicată': '#dc3545'
+    };
+
     const STARI = ['Disponibil', 'În activitate', 'În mentenanță', 'Defect', 'Retras din activitate'];
+    const STATUSURI_SES = ['Nouă', 'În lucru', 'Rezolvată', 'Respinsă'];
     const INTERVAL_MS = 2000;   // un pas de simulare la fiecare 2 secunde
 
     const markere = {};         // id utilaj -> marker de pe hartă
     const markerePuncte = {};   // id punct -> marker de pe hartă
     const markereOp = {};       // id operațiune -> marker de pe hartă
-    let ultimeleDate = { utilaje: [], puncte: [], operatiuni: [] };   // ultimele date primite
+    const markereSes = {};      // id sesizare -> marker de pe hartă
+    let ultimeleDate = { utilaje: [], puncte: [], operatiuni: [], sesizari: [] };
     let urmaritId = null;       // id-ul utilajului urmărit (null = niciunul)
     let cronometru = null;      // null = simularea este oprită
 
@@ -153,6 +184,9 @@
     const elOpTip = document.getElementById('filtru-op-tip');
     const elOpStatus = document.getElementById('filtru-op-status');
     const elOpData = document.getElementById('filtru-op-data');
+    const elSesTip = document.getElementById('filtru-ses-tip');
+    const elSesStatus = document.getElementById('filtru-ses-status');
+    const elSesPrioritate = document.getElementById('filtru-ses-prioritate');
     const elUrmareste = document.getElementById('urmareste');
 
     // Protejează pagina dacă un text conține caractere speciale HTML
@@ -201,6 +235,15 @@
         textTipuri.push(emojiOp[tip] + ' ' + tip.toLowerCase());
     }
     legendaOp.innerHTML += '<span class="text-muted">' + textTipuri.join(' · ') + '</span>';
+
+    // Legenda sesizărilor
+    const legendaSes = document.getElementById('legenda-sesizari');
+    for (const prioritate in culoriPrioritate) {
+        legendaSes.innerHTML += '<span><span class="romb-legenda" style="background:' +
+            culoriPrioritate[prioritate] + '"></span>Sesizare: prioritate ' +
+            prioritate.toLowerCase() + '</span>';
+    }
+    legendaSes.innerHTML += '<span class="text-muted">(estompate: rezolvate sau respinse)</span>';
 
     // ---------- Utilaje ----------
 
@@ -396,6 +439,72 @@
             afisate + ' din ' + operatiuni.length + ' operațiuni afișate';
     }
 
+    // ---------- Sesizări ----------
+
+    function iconSesizare(s) {
+        // Sesizările rezolvate sau respinse apar estompate
+        const inchisa = (s.status === 'Rezolvată' || s.status === 'Respinsă');
+        return L.divIcon({
+            className: 'icon-sesizare',
+            html: '<div style="width:18px;height:18px;transform:rotate(45deg);background:' +
+                (culoriPrioritate[s.prioritate] || '#6c757d') +
+                ';border:2px solid #fff;box-shadow:0 0 3px rgba(0,0,0,.6);' +
+                'opacity:' + (inchisa ? 0.45 : 1) + ';' +
+                'display:flex;align-items:center;justify-content:center">' +
+                '<span style="transform:rotate(-45deg);color:#fff;font-weight:bold;' +
+                'font-size:12px;line-height:1">!</span></div>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+        });
+    }
+
+    function continutSesizare(s) {
+        return '<strong>Sesizare #' + s.id + ': ' + esc(s.tip) + '</strong><br>' +
+            'Data: ' + esc(s.data) + '<br>' +
+            'Adresă: ' + esc(s.adresa) + '<br>' +
+            'Cartier: ' + esc(s.zona) + '<br>' +
+            'Descriere: ' + esc(s.descriere) + '<br>' +
+            'Prioritate: <strong>' + esc(s.prioritate) + '</strong><br>' +
+            'Status: <strong>' + esc(s.status) + '</strong><br>' +
+            'Operațiune asociată: ' + esc(s.operatiune);
+    }
+
+    function sesizareVizibila(s) {
+        if (elSesTip.value === 'ascunse') return false;
+        if (elSesTip.value && s.tip !== elSesTip.value) return false;
+        if (elSesStatus.value && s.status !== elSesStatus.value) return false;
+        if (elSesPrioritate.value && s.prioritate !== elSesPrioritate.value) return false;
+        if (elZona.value && s.zona !== elZona.value) return false;
+        return true;
+    }
+
+    function deseneazaSesizari(sesizari) {
+        let afisate = 0;
+
+        sesizari.forEach(s => {
+            let marker = markereSes[s.id];
+
+            if (marker) {
+                marker.setIcon(iconSesizare(s));
+                marker.setPopupContent(continutSesizare(s));
+            } else {
+                marker = L.marker([s.lat, s.lng], { icon: iconSesizare(s) });
+                marker.bindPopup(continutSesizare(s));
+                markereSes[s.id] = marker;
+            }
+
+            if (sesizareVizibila(s)) {
+                afisate++;
+                if (!harta.hasLayer(marker)) marker.addTo(harta);
+            } else if (harta.hasLayer(marker)) {
+                harta.removeLayer(marker);
+            }
+        });
+
+        document.getElementById('numar-sesizari').textContent =
+            afisate + ' din ' + sesizari.length + ' sesizări afișate';
+    }
+
     // ---------- Comun ----------
 
     function deseneaza(date) {
@@ -403,6 +512,7 @@
         deseneazaUtilaje(date.utilaje);
         deseneazaPuncte(date.puncte);
         deseneazaOperatiuni(date.operatiuni);
+        deseneazaSesizari(date.sesizari);
         document.getElementById('ultima-actualizare').textContent =
             'Ultima actualizare primită: ' + new Date().toLocaleTimeString('ro-RO');
     }
@@ -423,10 +533,17 @@
         adaugaOptiuni(elStare, STARI);
         adaugaOptiuni(elOpTip, Object.keys(emojiOp));
         adaugaOptiuni(elOpStatus, Object.keys(culoriStatusOp));
+        adaugaOptiuni(elSesStatus, STATUSURI_SES);
+        adaugaOptiuni(elSesPrioritate, Object.keys(culoriPrioritate));
+
+        const tipuriSes = [...new Set(date.sesizari.map(s => s.tip))]
+            .sort((a, b) => a.localeCompare(b, 'ro'));
+        adaugaOptiuni(elSesTip, tipuriSes);
 
         const toateZonele = date.utilaje.map(u => u.zona)
             .concat(date.puncte.map(p => p.zona))
-            .concat(date.operatiuni.map(o => o.zona));
+            .concat(date.operatiuni.map(o => o.zona))
+            .concat(date.sesizari.map(s => s.zona));
         const zone = [...new Set(toateZonele)].sort((a, b) => a.localeCompare(b, 'ro'));
         adaugaOptiuni(elZona, zone);
 
@@ -456,7 +573,8 @@
     }
 
     // Când se schimbă un filtru, redesenăm cu datele pe care le avem deja
-    [elTip, elStare, elZona, elActivitate, elPuncte, elOpTip, elOpStatus, elOpData].forEach(el => {
+    [elTip, elStare, elZona, elActivitate, elPuncte, elOpTip, elOpStatus, elOpData,
+     elSesTip, elSesStatus, elSesPrioritate].forEach(el => {
         el.addEventListener('change', () => deseneaza(ultimeleDate));
     });
 
