@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
+{% block continut %}
+<h2 class="mb-3">{{ titlu }}</h2>
+
+{% if eroare %}
+<div class="alert alert-danger">{{ eroare }}</div>
+{% endif %}
+
+<form method="post" action="{{ actiune }}" class="card shadow-sm border-0 p-4">
+    <div class="row g-3">
+
+        <div class="col-12 col-md-8">
+            <label class="form-label">Adresă *</label>
+            <input type="text" name="adresa" value="{{ valori.get('adresa', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Cartier</label>
+            <select name="cartier_id" class="form-select">
+                <option value="">— fără cartier —</option>
+                {% for c in cartiere %}
+                <option value="{{ c.id }}" {{ 'selected' if c.id|string == valori.get('cartier_id') }}>{{ c.nume }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12">
+            <label class="form-label">Locația *: click pe hartă pentru a alege punctul</label>
+            <div id="harta-form" style="height: 320px; border-radius: 8px;"></div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Latitudine *</label>
+            <input type="number" step="any" id="latitudine" name="latitudine"
+                   value="{{ valori.get('latitudine', '') }}" class="form-control" required>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Longitudine *</label>
+            <input type="number" step="any" id="longitudine" name="longitudine"
+                   value="{{ valori.get('longitudine', '') }}" class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Tip colectare *</label>
+            <select name="tip_colectare" class="form-select" required>
+                {% for t in tipuri %}
+                <option value="{{ t }}" {{ 'selected' if t == valori.get('tip_colectare') }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Număr containere *</label>
+            <input type="number" name="numar_containere" value="{{ valori.get('numar_containere', '1') }}"
+                   class="form-control" min="1" required>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Capacitate totală (L) *</label>
+            <input type="number" name="capacitate_totala_l" value="{{ valori.get('capacitate_totala_l', '1100') }}"
+                   class="form-control" min="1" required>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Grad de umplere (%) *</label>
+            <input type="number" name="grad_umplere" value="{{ valori.get('grad_umplere', '0') }}"
+                   class="form-control" min="0" max="100" required>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Stare *</label>
+            <select name="stare" class="form-select" required>
+                {% for s in stari %}
+                <option value="{{ s }}" {{ 'selected' if s == valori.get('stare', 'Funcțional') }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Ultima colectare</label>
+            <input type="date" name="ultima_colectare" value="{{ valori.get('ultima_colectare', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Următoarea colectare</label>
+            <input type="date" name="urmatoarea_colectare" value="{{ valori.get('urmatoarea_colectare', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Observații</label>
+            <textarea name="observatii" class="form-control" rows="2">{{ valori.get('observatii', '') }}</textarea>
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-success">Salvează</button>
+        <a href="/puncte" class="btn btn-outline-secondary">Anulează</a>
+    </div>
+</form>
+{% endblock %}
+
+{% block scripturi %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const elLat = document.getElementById('latitudine');
+    const elLng = document.getElementById('longitudine');
+    let marker = null;
+
+    // Harta mică din formular, centrată pe Brașov
+    const hartaForm = L.map('harta-form').setView([45.6427, 25.5887], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; Contribuitorii <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(hartaForm);
+
+    // Pune (sau mută) markerul pe hartă
+    function puneMarker(lat, lng) {
+        if (marker) {
+            marker.setLatLng([lat, lng]);
+        } else {
+            marker = L.marker([lat, lng]).addTo(hartaForm);
+        }
+    }
+
+    // Dacă formularul are deja coordonate (editare), le arătăm
+    if (elLat.value && elLng.value) {
+        const lat = parseFloat(elLat.value);
+        const lng = parseFloat(elLng.value);
+        puneMarker(lat, lng);
+        hartaForm.setView([lat, lng], 16);
+    }
+
+    // Click pe hartă: completăm coordonatele și mutăm markerul
+    hartaForm.on('click', e => {
+        elLat.value = e.latlng.lat.toFixed(6);
+        elLng.value = e.latlng.lng.toFixed(6);
+        puneMarker(e.latlng.lat, e.latlng.lng);
+    });
+
+    // Dacă scrii coordonatele de mână, markerul le urmează
+    [elLat, elLng].forEach(el => {
+        el.addEventListener('change', () => {
+            const lat = parseFloat(elLat.value);
+            const lng = parseFloat(elLng.value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                puneMarker(lat, lng);
+            }
+        });
+    });
+</script>
+{% endblock %}

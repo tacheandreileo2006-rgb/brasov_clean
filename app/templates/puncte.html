@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
 {% block continut %}
-<h2 class="mb-1">Puncte de colectare</h2>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="mb-0">Puncte de colectare</h2>
+    <a href="/puncte/nou" class="btn btn-success">+ Adaugă punct</a>
+</div>
 <p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
 
 {% set culori = {'urgent': 'danger', 'aproape plin': 'warning', 'normal': 'success'} %}
@@ -52,6 +55,7 @@
                     <th>Ultima colectare</th>
                     <th>Următoarea</th>
                     <th>Stare</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -75,10 +79,17 @@
                     <td>{{ p.ultima_colectare.strftime('%d.%m.%Y') if p.ultima_colectare else '—' }}</td>
                     <td>{{ p.urmatoarea_colectare.strftime('%d.%m.%Y') if p.urmatoarea_colectare else '—' }}</td>
                     <td>{{ p.stare }}</td>
+                    <td class="text-end text-nowrap">
+                        <a href="/puncte/{{ p.id }}/editare" class="btn btn-sm btn-outline-primary">Editează</a>
+                        <form method="post" action="/puncte/{{ p.id }}/sterge" class="d-inline"
+                              onsubmit="return confirm('Sigur vrei să ștergi punctul de colectare #{{ p.id }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="10" class="text-center text-muted py-4">Niciun punct găsit.</td>
+                    <td colspan="11" class="text-center text-muted py-4">Niciun punct găsit.</td>
                 </tr>
                 {% endfor %}
             </tbody>
