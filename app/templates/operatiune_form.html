@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-3">{{ titlu }}</h2>
+
+{% if eroare %}
+<div class="alert alert-danger">{{ eroare }}</div>
+{% endif %}
+
+<form method="post" action="{{ actiune }}" class="card shadow-sm border-0 p-4">
+    <div class="row g-3">
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Tip operațiune *</label>
+            <select name="tip" class="form-select" required>
+                {% for t in tipuri %}
+                <option value="{{ t }}" {{ 'selected' if t == valori.get('tip') }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Status *</label>
+            <select name="status" class="form-select" required>
+                {% for s in statusuri %}
+                <option value="{{ s }}" {{ 'selected' if s == valori.get('status', 'Planificată') }}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Data *</label>
+            <input type="date" name="data" value="{{ valori.get('data', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label class="form-label">Ora de început *</label>
+            <input type="time" name="ora_inceput" value="{{ valori.get('ora_inceput', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-6 col-md-4">
+            <label class="form-label">Ora de finalizare</label>
+            <input type="time" name="ora_sfarsit" value="{{ valori.get('ora_sfarsit', '') }}"
+                   class="form-control">
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Cartier *</label>
+            <select name="cartier_id" class="form-select" required>
+                <option value="">— alege cartierul —</option>
+                {% for c in cartiere %}
+                <option value="{{ c.id }}" {{ 'selected' if c.id|string == valori.get('cartier_id') }}>{{ c.nume }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-8">
+            <label class="form-label">Stradă *</label>
+            <input type="text" name="strada" value="{{ valori.get('strada', '') }}"
+                   class="form-control" required>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Utilaj atribuit</label>
+            <select name="utilaj_id" class="form-select">
+                <option value="">— fără utilaj —</option>
+                {% for u in utilaje %}
+                <option value="{{ u.id }}" {{ 'selected' if u.id|string == valori.get('utilaj_id') }}>{{ u.denumire }} ({{ u.numar_inmatriculare }})</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-6">
+            <label class="form-label">Angajat responsabil</label>
+            <select name="angajat_id" class="form-select">
+                <option value="">— fără angajat —</option>
+                {% for a in angajati %}
+                <option value="{{ a.id }}" {{ 'selected' if a.id|string == valori.get('angajat_id') }}>{{ a.prenume }} {{ a.nume }} — {{ a.functie }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="col-12 col-md-4">
+            <label class="form-label">Cantitate deșeuri (kg)</label>
+            <input type="number" name="cantitate_deseuri_kg" value="{{ valori.get('cantitate_deseuri_kg', '') }}"
+                   class="form-control" min="0">
+            <div class="form-text">Doar la colectare și transport.</div>
+        </div>
+
+        <div class="col-12 col-md-8">
+            <label class="form-label">Observații</label>
+            <textarea name="observatii" class="form-control" rows="2">{{ valori.get('observatii', '') }}</textarea>
+        </div>
+
+    </div>
+
+    <div class="mt-4">
+        <button type="submit" class="btn btn-success">Salvează</button>
+        <a href="/operatiuni" class="btn btn-outline-secondary">Anulează</a>
+    </div>
+</form>
+{% endblock %}

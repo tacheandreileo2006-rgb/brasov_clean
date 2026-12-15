@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 
 {% block continut %}
-<h2 class="mb-1">Operațiuni</h2>
+<div class="d-flex justify-content-between align-items-center mb-1">
+    <h2 class="mb-0">Operațiuni</h2>
+    <a href="/operatiuni/nou" class="btn btn-success">+ Adaugă operațiune</a>
+</div>
 <p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
 
 {% set culori = {
@@ -67,6 +70,7 @@
                     <th>Responsabil</th>
                     <th>Cantitate</th>
                     <th>Status</th>
+                    <th></th>
                 </tr>
             </thead>
             <tbody>
@@ -86,10 +90,17 @@
                     <td>{% if o.angajat %}{{ o.angajat.prenume }} {{ o.angajat.nume }}{% else %}—{% endif %}</td>
                     <td>{{ (o.cantitate_deseuri_kg ~ ' kg') if o.cantitate_deseuri_kg else '—' }}</td>
                     <td><span class="badge text-bg-{{ culori.get(o.status, 'secondary') }}">{{ o.status }}</span></td>
+                    <td class="text-end text-nowrap">
+                        <a href="/operatiuni/{{ o.id }}/editare" class="btn btn-sm btn-outline-primary">Editează</a>
+                        <form method="post" action="/operatiuni/{{ o.id }}/sterge" class="d-inline"
+                              onsubmit="return confirm('Sigur vrei să ștergi operațiunea #{{ o.id }}?');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Șterge</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="9" class="text-center text-muted py-4">Nicio operațiune găsită.</td>
+                    <td colspan="10" class="text-center text-muted py-4">Nicio operațiune găsită.</td>
                 </tr>
                 {% endfor %}
             </tbody>
