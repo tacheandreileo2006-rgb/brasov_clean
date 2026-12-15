@@ -7,11 +7,12 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app.database import Base, SessionLocal, engine, get_db
-from app.models import Angajat, Operatiune, PunctColectare, Utilaj
-from app.routes import angajati, harta, operatiuni, puncte, utilaje
+from app.models import Angajat, Operatiune, PunctColectare, Sesizare, Utilaj
+from app.routes import angajati, harta, operatiuni, puncte, sesizari, utilaje
 from app.services.date_demo import populeaza_date_demo
 from app.services.date_demo_operatiuni import populeaza_operatiuni_demo
 from app.services.date_demo_puncte import populeaza_puncte_demo
+from app.services.date_demo_sesizari import populeaza_sesizari_demo
 from app.templating import templates
 
 # Folderul în care se află acest fișier (adică folderul "app")
@@ -26,6 +27,7 @@ async def lifespan(app: FastAPI):
         populeaza_date_demo(db)
         populeaza_puncte_demo(db)
         populeaza_operatiuni_demo(db)
+        populeaza_sesizari_demo(db)
     yield
 
 
@@ -40,6 +42,7 @@ app.include_router(angajati.router)
 app.include_router(harta.router)
 app.include_router(puncte.router)
 app.include_router(operatiuni.router)
+app.include_router(sesizari.router)
 
 
 @app.get("/")
@@ -58,6 +61,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         .count()
     )
     planificate = db.query(Operatiune).filter(Operatiune.status == "Planificată").count()
+    total_sesizari = db.query(Sesizare).count()
 
     carduri = [
         {"titlu": "Total utilaje", "valoare": total_utilaje, "culoare": "dark"},
@@ -68,7 +72,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         {"titlu": "Puncte de colectare", "valoare": total_puncte, "culoare": "primary"},
         {"titlu": "Operațiuni efectuate azi", "valoare": efectuate_azi, "culoare": "success"},
         {"titlu": "Operațiuni planificate", "valoare": planificate, "culoare": "primary"},
-        {"titlu": "Sesizări cetățeni", "valoare": "—", "culoare": "secondary"},
+        {"titlu": "Sesizări cetățeni", "valoare": total_sesizari, "culoare": "danger"},
     ]
     return templates.TemplateResponse(
         request, "dashboard.html", {"carduri": carduri, "pagina": "dashboard"}

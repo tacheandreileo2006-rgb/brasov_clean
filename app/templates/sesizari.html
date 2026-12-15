@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-1">Sesizări</h2>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+{% set culori_status = {
+    'Nouă': 'primary',
+    'În lucru': 'warning',
+    'Rezolvată': 'success',
+    'Respinsă': 'secondary'
+} %}
+{% set culori_prioritate = {
+    'Scăzută': 'info',
+    'Medie': 'warning',
+    'Ridicată': 'danger'
+} %}
+
+<form method="get" action="/sesizari" class="row g-2 mb-3">
+    <div class="col-12 col-md-3">
+        <input type="text" name="q" value="{{ q }}" class="form-control"
+               placeholder="Caută în adresă sau descriere">
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="tip" class="form-select">
+            <option value="">Toate tipurile</option>
+            {% for t in tipuri %}
+            <option value="{{ t }}" {{ 'selected' if t == tip_ales }}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="status" class="form-select">
+            <option value="">Toate statusurile</option>
+            {% for s in statusuri %}
+            <option value="{{ s }}" {{ 'selected' if s == status_ales }}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="prioritate" class="form-select">
+            <option value="">Toate prioritățile</option>
+            {% for p in prioritati %}
+            <option value="{{ p }}" {{ 'selected' if p == prioritate_aleasa }}>{{ p }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="cartier" class="form-select">
+            <option value="">Toate cartierele</option>
+            {% for c in cartiere %}
+            <option value="{{ c.id }}" {{ 'selected' if c.id|string == cartier_ales }}>{{ c.nume }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">Caută</button>
+    </div>
+    <div class="col-auto">
+        <a href="/sesizari" class="btn btn-outline-secondary">Resetează</a>
+    </div>
+</form>
+
+<p class="text-muted small">{{ sesizari|length }} sesizări găsite</p>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Data</th>
+                    <th>Tip</th>
+                    <th>Adresă / Cartier</th>
+                    <th>Descriere</th>
+                    <th>Prioritate</th>
+                    <th>Status</th>
+                    <th>Operațiune asociată</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sesizari %}
+                <tr>
+                    <td>{{ s.id }}</td>
+                    <td>{{ s.data.strftime('%d.%m.%Y') }}</td>
+                    <td>{{ s.tip }}</td>
+                    <td>
+                        {{ s.adresa }}<br>
+                        <span class="text-muted small">{{ s.cartier.nume if s.cartier else '—' }}</span>
+                    </td>
+                    <td>{{ s.descriere|truncate(60) }}</td>
+                    <td><span class="badge text-bg-{{ culori_prioritate.get(s.prioritate, 'secondary') }}">{{ s.prioritate }}</span></td>
+                    <td><span class="badge text-bg-{{ culori_status.get(s.status, 'secondary') }}">{{ s.status }}</span></td>
+                    <td>{% if s.operatiune %}#{{ s.operatiune.id }} · {{ s.operatiune.tip }}{% else %}—{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">Nicio sesizare găsită.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
