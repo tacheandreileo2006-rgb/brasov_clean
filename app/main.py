@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import date
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
@@ -6,9 +7,10 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 from app.database import Base, SessionLocal, engine, get_db
-from app.models import Angajat, PunctColectare, Utilaj
-from app.routes import angajati, harta, puncte, utilaje
+from app.models import Angajat, Operatiune, PunctColectare, Utilaj
+from app.routes import angajati, harta, operatiuni, puncte, utilaje
 from app.services.date_demo import populeaza_date_demo
+from app.services.date_demo_operatiuni import populeaza_operatiuni_demo
 from app.services.date_demo_puncte import populeaza_puncte_demo
 from app.templating import templates
 
@@ -23,6 +25,7 @@ async def lifespan(app: FastAPI):
     with SessionLocal() as db:
         populeaza_date_demo(db)
         populeaza_puncte_demo(db)
+        populeaza_operatiuni_demo(db)
     yield
 
 
@@ -36,16 +39,25 @@ app.include_router(utilaje.router)
 app.include_router(angajati.router)
 app.include_router(harta.router)
 app.include_router(puncte.router)
+app.include_router(operatiuni.router)
 
 
 @app.get("/")
 def dashboard(request: Request, db: Session = Depends(get_db)):
+    azi = date.today()
+
     total_utilaje = db.query(Utilaj).count()
     utilaje_active = db.query(Utilaj).filter(Utilaj.status == "În activitate").count()
     utilaje_mentenanta = db.query(Utilaj).filter(Utilaj.status == "În mentenanță").count()
     total_angajati = db.query(Angajat).count()
     angajati_activi = db.query(Angajat).filter(Angajat.status == "Activ").count()
     total_puncte = db.query(PunctColectare).count()
+    efectuate_azi = (
+        db.query(Operatiune)
+        .filter(Operatiune.data == azi, Operatiune.status == "Finalizată")
+        .count()
+    )
+    planificate = db.query(Operatiune).filter(Operatiune.status == "Planificată").count()
 
     carduri = [
         {"titlu": "Total utilaje", "valoare": total_utilaje, "culoare": "dark"},
@@ -54,8 +66,8 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         {"titlu": "Total angajați", "valoare": total_angajati, "culoare": "dark"},
         {"titlu": "Angajați în activitate", "valoare": angajati_activi, "culoare": "success"},
         {"titlu": "Puncte de colectare", "valoare": total_puncte, "culoare": "primary"},
-        {"titlu": "Operațiuni efectuate azi", "valoare": "—", "culoare": "secondary"},
-        {"titlu": "Operațiuni planificate", "valoare": "—", "culoare": "secondary"},
+        {"titlu": "Operațiuni efectuate azi", "valoare": efectuate_azi, "culoare": "success"},
+        {"titlu": "Operațiuni planificate", "valoare": planificate, "culoare": "primary"},
         {"titlu": "Sesizări cetățeni", "valoare": "—", "culoare": "secondary"},
     ]
     return templates.TemplateResponse(

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block continut %}
+<h2 class="mb-1">Operațiuni</h2>
+<p class="text-muted">Date DEMO, fictive, doar pentru testare.</p>
+
+{% set culori = {
+    'Planificată': 'primary',
+    'În desfășurare': 'warning',
+    'Finalizată': 'success',
+    'Anulată': 'secondary'
+} %}
+
+<form method="get" action="/operatiuni" class="row g-2 mb-3">
+    <div class="col-12 col-md-3">
+        <input type="text" name="q" value="{{ q }}" class="form-control"
+               placeholder="Caută după stradă">
+    </div>
+    <div class="col-6 col-md-3">
+        <select name="tip" class="form-select">
+            <option value="">Toate tipurile</option>
+            {% for t in tipuri %}
+            <option value="{{ t }}" {{ 'selected' if t == tip_ales }}>{{ t }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="status" class="form-select">
+            <option value="">Toate statusurile</option>
+            {% for s in statusuri %}
+            <option value="{{ s }}" {{ 'selected' if s == status_ales }}>{{ s }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <select name="cartier" class="form-select">
+            <option value="">Toate cartierele</option>
+            {% for c in cartiere %}
+            <option value="{{ c.id }}" {{ 'selected' if c.id|string == cartier_ales }}>{{ c.nume }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <input type="date" name="data" value="{{ data_aleasa }}" class="form-control">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-success">Caută</button>
+    </div>
+    <div class="col-auto">
+        <a href="/operatiuni" class="btn btn-outline-secondary">Resetează</a>
+    </div>
+</form>
+
+<p class="text-muted small">{{ operatiuni|length }} operațiuni găsite</p>
+
+<div class="card shadow-sm border-0">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Tip</th>
+                    <th>Data</th>
+                    <th>Ore</th>
+                    <th>Cartier / Stradă</th>
+                    <th>Utilaj</th>
+                    <th>Responsabil</th>
+                    <th>Cantitate</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in operatiuni %}
+                <tr>
+                    <td>{{ o.id }}</td>
+                    <td>{{ o.tip }}</td>
+                    <td>{{ o.data.strftime('%d.%m.%Y') }}</td>
+                    <td>
+                        {{ o.ora_inceput.strftime('%H:%M') }}{% if o.ora_sfarsit %} – {{ o.ora_sfarsit.strftime('%H:%M') }}{% endif %}
+                    </td>
+                    <td>
+                        {{ o.cartier.nume if o.cartier else '—' }}<br>
+                        <span class="text-muted small">{{ o.strada }}</span>
+                    </td>
+                    <td>{{ o.utilaj.numar_inmatriculare if o.utilaj else '—' }}</td>
+                    <td>{% if o.angajat %}{{ o.angajat.prenume }} {{ o.angajat.nume }}{% else %}—{% endif %}</td>
+                    <td>{{ (o.cantitate_deseuri_kg ~ ' kg') if o.cantitate_deseuri_kg else '—' }}</td>
+                    <td><span class="badge text-bg-{{ culori.get(o.status, 'secondary') }}">{{ o.status }}</span></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-4">Nicio operațiune găsită.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
