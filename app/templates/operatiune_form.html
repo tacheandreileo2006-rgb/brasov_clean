@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+{% endblock %}
+
 {% block continut %}
 <h2 class="mb-3">{{ titlu }}</h2>
 
@@ -62,6 +66,27 @@
                    class="form-control" required>
         </div>
 
+        <div class="col-12">
+            <label class="form-label">Locația pe hartă (opțional): click pe hartă pentru a alege punctul</label>
+            <div id="harta-form" style="height: 300px; border-radius: 8px;"></div>
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Latitudine</label>
+            <input type="number" step="any" id="latitudine" name="latitudine"
+                   value="{{ valori.get('latitudine', '') }}" class="form-control">
+        </div>
+
+        <div class="col-6 col-md-3">
+            <label class="form-label">Longitudine</label>
+            <input type="number" step="any" id="longitudine" name="longitudine"
+                   value="{{ valori.get('longitudine', '') }}" class="form-control">
+        </div>
+
+        <div class="col-12 col-md-3 d-flex align-items-end">
+            <button type="button" id="sterge-locatia" class="btn btn-outline-secondary">Șterge locația</button>
+        </div>
+
         <div class="col-12 col-md-6">
             <label class="form-label">Utilaj atribuit</label>
             <select name="utilaj_id" class="form-select">
@@ -101,4 +126,67 @@
         <a href="/operatiuni" class="btn btn-outline-secondary">Anulează</a>
     </div>
 </form>
+{% endblock %}
+
+{% block scripturi %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const elLat = document.getElementById('latitudine');
+    const elLng = document.getElementById('longitudine');
+    let marker = null;
+
+    // Harta mică din formular, centrată pe Brașov
+    const hartaForm = L.map('harta-form').setView([45.6427, 25.5887], 13);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; Contribuitorii <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(hartaForm);
+
+    // Pune (sau mută) markerul pe hartă
+    function puneMarker(lat, lng) {
+        if (marker) {
+            marker.setLatLng([lat, lng]);
+        } else {
+            marker = L.marker([lat, lng]).addTo(hartaForm);
+        }
+    }
+
+    // Dacă formularul are deja coordonate (editare sau eroare), le arătăm
+    if (elLat.value && elLng.value) {
+        const lat = parseFloat(elLat.value);
+        const lng = parseFloat(elLng.value);
+        if (!isNaN(lat) && !isNaN(lng)) {
+            puneMarker(lat, lng);
+            hartaForm.setView([lat, lng], 16);
+        }
+    }
+
+    // Click pe hartă: completăm coordonatele și mutăm markerul
+    hartaForm.on('click', e => {
+        elLat.value = e.latlng.lat.toFixed(6);
+        elLng.value = e.latlng.lng.toFixed(6);
+        puneMarker(e.latlng.lat, e.latlng.lng);
+    });
+
+    // Dacă scrii coordonatele de mână, markerul le urmează
+    [elLat, elLng].forEach(el => {
+        el.addEventListener('change', () => {
+            const lat = parseFloat(elLat.value);
+            const lng = parseFloat(elLng.value);
+            if (!isNaN(lat) && !isNaN(lng)) {
+                puneMarker(lat, lng);
+            }
+        });
+    });
+
+    // Butonul „Șterge locația": golește câmpurile și scoate markerul
+    document.getElementById('sterge-locatia').addEventListener('click', () => {
+        elLat.value = '';
+        elLng.value = '';
+        if (marker) {
+            hartaForm.removeLayer(marker);
+            marker = null;
+        }
+    });
+</script>
 {% endblock %}

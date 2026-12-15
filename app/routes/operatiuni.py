@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.models import Angajat, Cartier, Operatiune, Utilaj
 from app.services.date_demo_operatiuni import TIPURI_OPERATIUNI
+from app.services.simulare import LAT_MAX, LAT_MIN, LNG_MAX, LNG_MIN
 from app.templating import templates
 
 router = APIRouter(prefix="/operatiuni")
@@ -51,6 +52,8 @@ def valori_din_operatiune(o: Operatiune) -> dict:
         "ora_sfarsit": o.ora_sfarsit.strftime("%H:%M") if o.ora_sfarsit else "",
         "cartier_id": "" if o.cartier_id is None else str(o.cartier_id),
         "strada": o.strada,
+        "latitudine": "" if o.latitudine is None else str(o.latitudine),
+        "longitudine": "" if o.longitudine is None else str(o.longitudine),
         "utilaj_id": "" if o.utilaj_id is None else str(o.utilaj_id),
         "angajat_id": "" if o.angajat_id is None else str(o.angajat_id),
         "cantitate_deseuri_kg": "" if o.cantitate_deseuri_kg is None else str(o.cantitate_deseuri_kg),
@@ -70,6 +73,8 @@ def valideaza(valori: dict):
         cantitate = (
             int(valori["cantitate_deseuri_kg"]) if valori["cantitate_deseuri_kg"] else None
         )
+        lat = float(valori["latitudine"]) if valori["latitudine"].strip() else None
+        lng = float(valori["longitudine"]) if valori["longitudine"].strip() else None
     except ValueError:
         return None, "Verifică data, orele și numerele introduse."
 
@@ -85,6 +90,12 @@ def valideaza(valori: dict):
         if valori["tip"] not in TIPURI_CU_CANTITATE:
             return None, "Cantitatea de deșeuri se completează doar la colectare sau transport."
 
+    # Locația: ori amândouă coordonatele, ori niciuna
+    if (lat is None) != (lng is None):
+        return None, "Completează și latitudinea, și longitudinea, sau lasă-le pe amândouă goale."
+    if lat is not None and not (LAT_MIN <= lat <= LAT_MAX and LNG_MIN <= lng <= LNG_MAX):
+        return None, "Locația este în afara zonei hărții Brașovului."
+
     date_curate = {
         "tip": valori["tip"],
         "status": valori["status"],
@@ -93,6 +104,8 @@ def valideaza(valori: dict):
         "ora_sfarsit": ora_sfarsit,
         "cartier_id": id_cartier,
         "strada": valori["strada"].strip(),
+        "latitudine": lat,
+        "longitudine": lng,
         "utilaj_id": id_utilaj,
         "angajat_id": id_angajat,
         "cantitate_deseuri_kg": cantitate,
@@ -184,6 +197,8 @@ def salveaza_operatiune(
     strada: str = Form(...),
     ora_sfarsit: str = Form(""),
     cartier_id: str = Form(""),
+    latitudine: str = Form(""),
+    longitudine: str = Form(""),
     utilaj_id: str = Form(""),
     angajat_id: str = Form(""),
     cantitate_deseuri_kg: str = Form(""),
@@ -198,6 +213,8 @@ def salveaza_operatiune(
         "strada": strada,
         "ora_sfarsit": ora_sfarsit,
         "cartier_id": cartier_id,
+        "latitudine": latitudine,
+        "longitudine": longitudine,
         "utilaj_id": utilaj_id,
         "angajat_id": angajat_id,
         "cantitate_deseuri_kg": cantitate_deseuri_kg,
@@ -250,6 +267,8 @@ def salveaza_editare(
     strada: str = Form(...),
     ora_sfarsit: str = Form(""),
     cartier_id: str = Form(""),
+    latitudine: str = Form(""),
+    longitudine: str = Form(""),
     utilaj_id: str = Form(""),
     angajat_id: str = Form(""),
     cantitate_deseuri_kg: str = Form(""),
@@ -268,6 +287,8 @@ def salveaza_editare(
         "strada": strada,
         "ora_sfarsit": ora_sfarsit,
         "cartier_id": cartier_id,
+        "latitudine": latitudine,
+        "longitudine": longitudine,
         "utilaj_id": utilaj_id,
         "angajat_id": angajat_id,
         "cantitate_deseuri_kg": cantitate_deseuri_kg,
